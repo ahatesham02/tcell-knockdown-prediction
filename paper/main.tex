@@ -401,8 +401,9 @@ encoders, and non-linear experts trained on the single-cell data were not tried.
 literature and favours well-studied genes. (v)~State could only be run zero-shot in the cell-line setting its released
 models support, and fine-tuning was limited by one shared GPU to a small sweep for scGPT and one setting for ESM~C.
 (vi)~The 2,000 readout genes were selected by significance frequency across the full dataset before cross-validation;
-therefore held-out genes helped define the evaluated output set. A future evaluation should repeat this selection inside
-each training fold. (vii)~All results come from one screen with four donors, so how well they generalize to other donors,
+therefore held-out genes helped define the evaluated output set. Repeating the selection on the training knockdowns of
+each fold keeps 96.5\% to 97.2\% of the same genes, and the set is shared by all models, so we expect the effect on the
+comparisons to be small; a full rerun with fold-wise selection was not done. (vii)~All results come from one screen with four donors, so how well they generalize to other donors,
 cell types or stimulation protocols is unknown.
 
 Future work should test non-linear cross-state experts on the single-cell data, look for signals that predict which
