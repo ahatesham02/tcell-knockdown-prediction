@@ -1,0 +1,10 @@
+condition,comparison,mean_diff_pct,wilcoxon_p,n
+Rest,stack_all_convex+k562 vs stack_all_convex,0.20177219560015605,3.91924595635273e-43,6360
+Stim48hr,stack_all_convex+k562 vs stack_all_convex,0.2526847670754079,8.79456487899865e-36,6690
+Stim8hr,stack_all_convex+k562 vs stack_all_convex,0.24286614409993562,2.9981837843355336e-46,6750
+Rest,stack_litfree_convex+k562 vs stack_litfree_convex,0.238803267723797,3.4784293937077494e-56,6360
+Stim48hr,stack_litfree_convex+k562 vs stack_litfree_convex,0.3521844485436135,3.37951086423497e-61,6690
+Stim8hr,stack_litfree_convex+k562 vs stack_litfree_convex,0.31341976259632504,1.868871186333812e-67,6750
+Rest,stack_litfree_convex+k562 vs stack_all_convex,0.13022920040152777,1.3296068214225721e-14,6360
+Stim48hr,stack_litfree_convex+k562 vs stack_all_convex,0.11507784855113369,0.00014579687279893592,6690
+Stim8hr,stack_litfree_convex+k562 vs stack_all_convex,0.13571740990238657,2.426461810701563e-12,6750

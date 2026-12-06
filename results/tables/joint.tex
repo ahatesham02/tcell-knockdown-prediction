@@ -1,0 +1,19 @@
+\begin{tabular}{lrrrrrrr}
+\toprule
+Model & Rest & 8\,h & 48\,h & $r_\mathrm{resid}$ & of ceiling & Discrim. & Donor-held-out \\
+\midrule
+Stack + K562 & +1.14 & +1.24 & +1.50 & 0.130 & 28\% & 0.492 & +0.90 \\
+Stack + K562 + joint models & +1.16 & +1.25 & +1.51 & 0.130 & 28\% & 0.492 & +0.91 \\
+\midrule
+Gated transfer & +1.37 & +1.42 & +1.74 & 0.127 & 28\% & 0.489 & +1.05 \\
+Gated + joint models & +1.38 & +1.42 & +1.74 & 0.127 & 28\% & 0.489 & +1.05 \\
+\midrule
+Gated, literature-free & +1.28 & +1.29 & +1.63 & 0.120 & 26\% & 0.489 & +0.96 \\
+Gated + joint ESM C, literature-free & +1.29 & +1.29 & +1.63 & 0.120 & 26\% & 0.489 & +0.95 \\
+\midrule
+Ridge: STRING (T cells only) & +0.53 & +0.55 & +0.83 & 0.086 & 19\% & 0.489 & +0.36 \\
+Joint: STRING (K562 + T cells) & +0.40 & +0.21 & +0.47 & 0.089 & 20\% & 0.487 & +0.34 \\
+Ridge: ESM C (T cells only) & +0.37 & +0.21 & +0.43 & 0.068 & 15\% & 0.493 & +0.19 \\
+Joint: ESM C (K562 + T cells) & +0.42 & +0.08 & +0.35 & 0.067 & 15\% & 0.494 & +0.21 \\
+\bottomrule
+\end{tabular}

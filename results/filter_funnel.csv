@@ -1,0 +1,5 @@
+filter step,Rest,Stim8hr,Stim48hr,unique target genes
+all tested,11287,11415,11281,11526
+on-target knockdown significant,6871,7155,7195,7912
+no off-target flags,6029,6264,6388,7194
+>= 10 downstream genes,1571,1674,1658,2656

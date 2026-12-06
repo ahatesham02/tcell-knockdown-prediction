@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tcellpert"
+version = "0.1.0"
+description = "Predicting CRISPRi knockdown effects in primary human CD4+ T cells (CAP6545 project)"
+authors = [{ name = "Ahatesham Bhuiyan" }]
+requires-python = ">=3.10"
+dependencies = ["numpy", "pandas", "h5py", "anndata", "scikit-learn", "matplotlib", "tabulate", "scipy", "torch", "esm"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore:.*encountered in matmul:RuntimeWarning"]

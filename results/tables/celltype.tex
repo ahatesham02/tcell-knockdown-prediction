@@ -1,0 +1,20 @@
+\begin{tabular}{lrrrr}
+\toprule
+Comparison & $n$ & median $r$ & median $r_\mathrm{corr}$ & \% $r_\mathrm{corr}<0.3$ \\
+\midrule
+T cell (Rest) vs K562 & 262 & 0.14 & 0.33 & 42 \\
+T cell (Stim 8 h) vs K562 & 315 & 0.11 & 0.29 & 54 \\
+T cell (Stim 48 h) vs K562 & 306 & 0.14 & 0.31 & 47 \\
+T cell Rest vs Stim 8 h & 514 & 0.43 & 0.85 & 1 \\
+T cell Rest vs Stim 48 h & 452 & 0.37 & 0.72 & 5 \\
+\midrule
+Model (MSE skill, \%) & & Rest & Stim 8\,h & Stim 48\,h \\
+\midrule
+Mean & & +0.00 & +0.00 & +0.00 \\
+Ridge: ESM C & & +0.42 & +0.29 & +0.54 \\
+Ridge: STRING & & +0.62 & +0.77 & +1.00 \\
+Stack (final model) & & +0.88 & +0.98 & +1.20 \\
+Ridge: K562 effect & & +0.86 & +1.04 & +1.33 \\
+Ridge: K562 + STRING & & +1.22 & +1.44 & +1.64 \\
+\bottomrule
+\end{tabular}

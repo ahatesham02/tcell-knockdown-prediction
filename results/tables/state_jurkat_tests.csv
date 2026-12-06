@@ -1,0 +1,10 @@
+condition,comparison,mean_diff,wilcoxon_p,n
+Rest,State vs Real Jurkat measurement,-0.016317252687269093,0.0906345774014985,346
+Rest,State vs STRING ridge (this dataset),-0.04963802547777678,0.002205490127398408,346
+Rest,State r_specific vs 0,0.0724659245054022,5.882432536564343e-11,346
+Stim8hr,State vs Real Jurkat measurement,-0.020690917072791873,0.058840372390471046,397
+Stim8hr,State vs STRING ridge (this dataset),-0.07465480602850239,1.8145392170429902e-08,397
+Stim8hr,State r_specific vs 0,0.06723449055294782,4.649393000808576e-13,397
+Stim48hr,State vs Real Jurkat measurement,-0.036794100143655674,9.766606112232415e-08,365
+Stim48hr,State vs STRING ridge (this dataset),-0.15111676912202188,2.9259384956559574e-15,365
+Stim48hr,State r_specific vs 0,0.03273983044899879,4.864736465281121e-06,365

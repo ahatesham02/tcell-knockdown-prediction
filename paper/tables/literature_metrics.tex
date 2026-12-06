@@ -1,0 +1,18 @@
+\begin{tabular}{lccccccccc}
+\toprule
+ & \multicolumn{3}{c}{Pearson $\Delta$ $\uparrow$} & \multicolumn{3}{c}{MSE top 20 $\downarrow$} & \multicolumn{3}{c}{L2 top 1000 $\downarrow$} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
+Model & R & 8h & 48h & R & 8h & 48h & R & 8h & 48h \\
+\midrule
+No change (control) & 0.000 & 0.000 & 0.000 & 2.60 & 3.13 & 2.83 & 5.53 & 5.68 & 5.12 \\
+\midrule
+Mean of training knockdowns & 0.160 & 0.242 & 0.297 & 2.51 & 2.66 & 2.27 & 5.46 & 5.61 & 5.01 \\
+Linear PCA (Ahlmann-Eltze) & 0.166 & 0.244 & 0.297 & 2.50 & 2.65 & 2.26 & 5.45 & 5.60 & 5.00 \\
+scGPT embedding + ridge & 0.169 & 0.244 & 0.296 & 2.50 & 2.64 & 2.26 & 5.45 & 5.60 & 5.00 \\
+ESM C embedding + ridge & 0.170 & 0.249 & 0.300 & 2.49 & 2.63 & 2.25 & 5.45 & 5.59 & 4.98 \\
+STRING + ridge & 0.176 & 0.257 & 0.308 & 2.49 & 2.61 & 2.24 & 5.44 & 5.57 & 4.96 \\
+K562 effect alone & 0.178 & 0.258 & 0.309 & 2.48 & 2.60 & 2.23 & 5.43 & 5.57 & 4.95 \\
+Stack + K562 & 0.186 & 0.262 & 0.313 & 2.49 & 2.61 & 2.24 & 5.42 & 5.56 & 4.95 \\
+Gated transfer (ours) & \textbf{0.189} & \textbf{0.265} & \textbf{0.315} & \textbf{2.47} & \textbf{2.59} & \textbf{2.22} & \textbf{5.41} & \textbf{5.55} & \textbf{4.94} \\
+\bottomrule
+\end{tabular}

@@ -1,0 +1,14 @@
+\begin{tabular}{lrrrrrrr}
+\toprule
+Model & Rest & 8\,h & 48\,h & $r_\mathrm{resid}$ (mean) & Donor-held-out (mean) & of ceiling \\
+\midrule
+Ridge: ESM C & +0.37 & +0.21 & +0.43 & 0.068 & +0.19 & 15\% \\
+GNN (literature-free) & +0.28 & +0.18 & +0.43 & 0.063 & -- & 14\% \\
+Stack, literature-free & +0.69 & +0.61 & +0.87 & 0.091 & +0.49 & 20\% \\
+Stack, literature-free + K562 & +1.03 & +1.10 & +1.35 & 0.124 & +0.79 & 27\% \\
+\midrule
+Ridge: STRING$^\dagger$ & +0.53 & +0.55 & +0.83 & 0.086 & +0.36 & 19\% \\
+Stack, all features$^\dagger$ & +0.85 & +0.86 & +1.12 & 0.103 & +0.67 & 22\% \\
+Stack, all features + K562$^\dagger$ & +1.14 & +1.24 & +1.50 & 0.130 & +0.90 & 28\% \\
+\bottomrule
+\end{tabular}

@@ -1,0 +1,6 @@
+model,Rest,Stim8hr,Stim48hr,r_resid
+ridge:esmc_mid,0.37,0.21,0.43,0.068
+ridge:go,0.25,0.21,0.52,0.061
+ridge:llm,0.07,0.0,0.18,0.036
+ridge:pathways,0.46,0.37,0.6,0.058
+ridge:string,0.53,0.55,0.83,0.086

@@ -1,0 +1,39 @@
+# data stays outside the repo (~/data/cap6545); never commit large arrays
+data/
+*.h5ad
+*.h5mu
+*.npy
+*.npz
+
+# python
+.venv/
+venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# os
+.DS_Store
+results/metrics/_checkpoints/
+
+# not shared: large or online-only results, logs, frozen midterm copy, backups
+results/metrics/
+results/tables/backup_*/
+paper/tables/backup_*/
+logs/
+midterm_final/
+notebooks/
+paper/report_Ahatesham.pdf
+paper/*backup*
+paper/report_guidelines.md
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.bbl
+paper/*.blg
+# slides: keep only the final deck and its builder
+slides/*
+!slides/final_presentation_Ahatesham.pptx
+!slides/final_presentation_Ahatesham.pdf
+!slides/make_final_presentation.py
