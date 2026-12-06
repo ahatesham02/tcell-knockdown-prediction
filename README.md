@@ -266,3 +266,7 @@ Protein sequences: UniProt reviewed human proteome (REST API, saved as `raw/unip
   +0.82/+1.00/+1.31%). The gated model stays the final model.
 - Report: `paper/main.pdf` (compiled with `tectonic -X compile main.tex` in `paper/`).
 - Paper draft: `paper/main.tex` (self-contained; upload `paper/` to Overleaf). Midterm deck: `slides/midterm_Ahatesham.pptx`.
+
+## License
+
+Code is released under the MIT License (see `LICENSE`). The Perturb-seq data belong to their original authors and are not covered by this license.
