@@ -5,6 +5,10 @@
 
 \usepackage{booktabs}
 \usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\definecolor{navy}{HTML}{1F3A5F}
+\definecolor{red}{HTML}{C0504D}
 \graphicspath{{figures/}}
 \newcommand{\societylogo}{}
 \setcitestyle{numbers,round}
@@ -64,6 +68,15 @@ never screened in T cells, skill stays below 2\%.}
 
 \maketitle
 
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{\input{figures/fig_overview.tex}}
+\caption{Overview of the gated cross-state model. Expert A carries the measured effect of gene X over to the target
+state, gene by gene; expert B predicts the effect from prior knowledge alone; a gate decides, for each knockdown, how
+much to trust expert A.}
+\label{fig:overview}
+\end{figure}
+
 \section{Introduction}
 Knocking down one gene changes the expression of many others. Knowing these downstream effects helps to find drug
 targets and to understand how a cell type is wired. Perturb-seq measures them by reading out pooled CRISPR screens with
@@ -84,8 +97,22 @@ model~\cite{miladinovic2025lpm}. Almost all of these benchmarks use cancer cell 
 We ask a narrower question that a T cell biologist actually faces. A genome-scale screen in primary CD4$^+$ T
 cells~\cite{zhu2026perturbseq} measured every knockdown at rest and after 8\,h and 48\,h of stimulation. If a gene has
 been screened in one of these states, how well can we predict its effect in another, and how does that compare with what
-is possible for a gene that was never screened in T cells at all? The screen was published in 2026, after every
+is possible for a gene that was never screened in T cells at all? Activation changes which genes are expressed and how
+signals are wired, so a knockdown's effect at rest need not match its effect after stimulation. Cross-state transfer is
+therefore useful in practice, because a screen in one state could stand in for others, and it also tests how much of a
+gene's effect is set by the gene and how much by the state of the cell. The screen was published in 2026, after every
 pretrained model used here was trained, so no model has seen it.
+
+Two sources of information are available for this prediction, and they fail in different ways (Figure~\ref{fig:overview}).
+The measured effect of the gene in another state is specific to that gene and to T cells, but it is noisy and may be
+rewired by activation. Prior knowledge of the gene, such as its effect in the K562 cell line, its neighbours in a protein
+network or its embedding from a pretrained protein or single-cell model, is available for almost every gene and carries
+no T cell measurement noise, but it describes the gene only indirectly. Our gated model keeps both. One expert carries the
+measured effect over to the target state, a second predicts from prior knowledge, and a learned gate decides for each
+knockdown how much to trust the measurement. The second problem is evaluation. All three states were measured in the
+same four donors, so the input and the answer share donor noise, and a model that copies its input looks better than it
+is. We therefore take input and answer from disjoint donor pairs and report the highest
+skill that the measurement noise allows.
 
 \textbf{Contributions.} (1)~We propose a gated cross-state model that combines a per-gene carry-over regression on the
 measured source effect with gene-feature models, weighted per knockdown by a gate learned from out-of-fold predictions.
@@ -117,7 +144,16 @@ knockdown correlates with the mean of all others at a median $r$ of 0.18 to 0.31
 is already a strong baseline. Second, single effects are noisy. Two disjoint donor pairs agree at a median $r$ of only
 0.11 to 0.12 over all measured genes, and agreement rises with effect strength. Third, effects are mostly but not fully
 shared between states. Corrected for noise with independent donor pairs, the median correlation of a knockdown's effect
-at rest and after activation is 0.60. Between T cells and K562 it is only 0.29 to 0.33.
+at rest and after activation is 0.60. Between T cells and K562 it is only 0.29 to 0.33 (Figure~\ref{fig:data}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{data_overview.png}
+\caption{Data overview. (a) Number of genes changed per kept knockdown. (b) Pearson correlation of the same knockdown's
+effect between two conditions. (c) Correlation of each knockdown with the mean of all other knockdowns in the same
+condition, the common response that makes the mean baseline strong.}
+\label{fig:data}
+\end{figure*}
 
 \begin{table*}[t]
 \centering
@@ -172,6 +208,10 @@ is estimated per knockdown as $\overline{(y_a-y_b)^2}/2$ from the two donor pair
 estimate, and the ceiling assumes comparable, independent measurement errors in the two pairs.
 
 \subsection{Gene feature models}
+Each kind of prior knowledge describes a gene from a different angle. The K562 effect is a direct measurement of the same
+knockdown, but in a cancer cell line with different wiring. STRING places the gene among its known interaction partners,
+so genes in the same complex or pathway get similar features. ESM~C sees only the protein sequence and therefore carries
+no literature knowledge, and scGPT learns gene representations from the expression of tens of millions of cells.
 ESM~C features are mean-pooled embeddings (layer 24 of 36) of the protein sequence from ESM~C 600M. scGPT features are
 token embeddings and T cell contextual embeddings from our PyTorch re-implementation of the whole-human checkpoint.
 STRING features are a 128-dimensional spectral embedding of the network (combined score at least 400). K562 features are
@@ -181,7 +221,13 @@ to the mean. Baselines are the mean of training knockdowns and the linear PCA mo
 
 \subsection{Gated cross-state model}
 For each ordered pair of states (six tasks) and for each state predicted from the other two (three tasks), the model
-predicts the target-state deviation from the training mean with two experts and a gate.
+predicts the target-state deviation from the training mean with two experts and a gate (Figure~\ref{fig:overview}).
+The design follows from the three data properties above. Effects are largely shared between states, so copying the
+source effect is a strong start, but each readout gene carries over to a different degree, so expert A learns one
+coefficient per readout gene rather than one global scale. Single effects are noisy and some are rewired, so the
+measurement should not always be trusted: expert B gives a prediction that does not depend on it, and the gate learns
+when to use which. All parts predict the deviation from the training mean, so the common response is left to the mean
+baseline and the models only have to explain what is specific to a knockdown.
 
 \subsubsection{Expert A, carry-over} For every readout gene $j$ a ridge-shrunk regression links the target deviation to
 the same gene's source deviation, $\hat y_{ij}=\sum_s b_{sj}(x_{s,ij}-\bar x_{s,j})$, with one coefficient per source state
@@ -269,6 +315,16 @@ test knockdowns on which the gated model is better or worse than source PCA; tie
 \input{tables/cross_state_metrics.tex}
 \end{table*}
 
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{fig_gated.png}
+\caption{K562 gated model for genes never screened in T cells. (a) MSE skill in cross-validation (bars) and on held-out
+donors (dots). (b) Mean gate per test knockdown (weight on the K562 expert) by noise-corrected category: effect shared
+with K562, rewired, or no effect in K562; the gate uses no T cell data of the knockdown. (c) Gate coefficients for
+standardized inputs, mean over states and folds.}
+\label{fig:gated}
+\end{figure*}
+
 \subsection{Case study: which genes benefit from the measurement}
 On the rest$\rightarrow$48\,h task, cross-state transfer beats the model without T cell data for 63\% of knockdowns that
 change 30 to 300 genes, 72\% of those that change 300 to 1,000 and 84\% of those that change more (mean skill $+3.5\%$,
@@ -304,10 +360,14 @@ without text mining and curated databases removes most of its advantage, so its 
 been studied. Stacking complementary features helps ($+0.85\%$ to $+1.12\%$), and adding the measured K562 effect helps
 more ($+1.14\%$ to $+1.50\%$), even though the same knockdown correlates between T cells and K562 at a noise-corrected median of only 0.29 to 0.33. The K562
 gated model is the strongest main model in this setting ($+1.37\%$ to $+1.74\%$), exceeding the stack with K562 in every state and
-fold and on held-out donors ($+1.05\%$ on average). The pathway and language-model extension reaches $+1.77\%$ at 48\,h (Table~\ref{tab:never}), a small gain over the main model. Its gate learns to trust K562 when
-the K562 effect is strong and reproducible and the gene is essential. It separates effects that are shared with K562 from
-rewired ones only weakly (AUC 0.61), so it recognizes reliable K562 measurements, not whether they are wired the same way
-in T cells. The best model here stays below 2\% skill, far below the 7.6\% of cross-state transfer.
+fold and on held-out donors ($+1.05\%$ on average; Figure~\ref{fig:gated}a). The pathway and language-model extension reaches $+1.77\%$ at 48\,h (Table~\ref{tab:never}), a small gain over the main model. Its gate learns to trust K562 when
+the K562 effect is strong and reproducible and the gene is essential (Figure~\ref{fig:gated}c). Without seeing any T cell
+data of the test knockdown, the median gate is 0.82 to 0.87 for knockdowns whose effect is shared with K562, 0.76 to 0.79
+for rewired ones and 0.17 to 0.20 for those with no effect in K562 (Figure~\ref{fig:gated}b). The last group is easy to
+spot from the K562 statistics alone; the fair test is shared against rewired, where both have a reproducible K562 effect,
+and there the gate separates the groups only weakly (AUC 0.61). It therefore recognizes reliable K562 measurements, not
+whether they are wired the same way in T cells. The best model here stays below 2\% skill, far below the 7.6\% of cross-state transfer.
+
 
 \section{Comparison with alternative approaches}
 
