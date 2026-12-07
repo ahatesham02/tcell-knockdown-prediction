@@ -1,25 +1,56 @@
-\documentclass[11pt]{article}
-\usepackage[margin=1in]{geometry}
-\usepackage{iftex}
-\ifXeTeX\usepackage{fontspec}\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]\else\usepackage{times}\fi
-\usepackage{amsmath,amssymb}
-\usepackage{booktabs}
-\usepackage{graphicx}
-\usepackage{placeins}
-\usepackage{hyperref}
-\usepackage[numbers,sort&compress]{natbib}
-\graphicspath{{figures/}}
+%% CAP 6545 supplementary material in the OUP General Template (oup-authoring-template v1.5, Overleaf),
+%% one-column layout as allowed by the template (\onecolumn) so that the wide tables fit.
 
-\title{Supplementary Material\\
-\large Predicting Gene Knockdown Effects in Primary Human T Cells}
-\author{Ahatesham Bhuiyan\\ CAP 6545: Machine Learning for Biomedical Data, University of Central Florida}
-\date{Full methods and results, December 2026}
+\documentclass[unnumsec,webpdf,contemporary,large]{oup-authoring-template}%
+\onecolumn
+
+\usepackage{booktabs}
+\usepackage{placeins}
+\graphicspath{{figures/}}
+\newcommand{\societylogo}{}
+\setcitestyle{numbers,square}
+
+\theoremstyle{thmstyleone}%
+\newtheorem{theorem}{Theorem}%
+\newtheorem{proposition}[theorem]{Proposition}%
+\theoremstyle{thmstyletwo}%
+\newtheorem{example}{Example}%
+\newtheorem{remark}{Remark}%
+\theoremstyle{thmstylethree}%
+\newtheorem{definition}{Definition}
+
+%% Course report, not a journal article: drop volume/issue from the running heads and
+%% replace the publisher copyright line in the first-page footer.
+\usepackage{regexpatch}
+\makeatletter
+\xpatchcmd*{\ps@headings}{,\ Volume \@vol,\ Issue \@issue}{}{}{}
+\xpatchcmd*{\ps@headings}{, Volume \@vol, Issue \@issue}{}{}{}
+\xpatchcmd*{\ps@opening}{Copyright and licence statements to be updated by the publisher during production.}{Course report for CAP 6545, University of Central Florida. Not a journal publication.}{}{}
+\makeatother
+\pagestyle{headings}
 
 \begin{document}
-\maketitle
 
-\begin{abstract}
-Predicting how knocking down one gene changes the rest of the transcriptome could reduce the number of
+\journaltitle{CAP 6545 Final Project}
+\DOI{Code: \url{https://github.com/ahatesham02/tcell-knockdown-prediction}}
+\copyrightyear{2026}
+\pubyear{2026}
+\vol{}
+\issue{}
+\access{December 2026}
+\appnotes{Supplementary material}
+
+\firstpage{1}
+
+\title[Supplementary material]{Supplementary material: Predicting gene knockdown effects in primary human T cells across activation states}
+
+\author[1,$\ast$]{Ahatesham Bhuiyan}
+
+\address[1]{\orgdiv{Department of Computer Science}, \orgname{University of Central Florida}, \orgaddress{\state{Orlando, FL}, \country{USA}}}
+
+\corresp[$\ast$]{Corresponding author. CAP 6545 Machine Learning for Biomedical Data. Full methods and results.}
+
+\abstract{Predicting how knocking down one gene changes the rest of the transcriptome could reduce the number of
 CRISPR experiments needed. We study this on a genome-scale CRISPRi Perturb-seq screen in primary human
 CD4$^+$ T cells published after all models we test were trained (4,903 knockdowns of 2,656 genes in resting,
 8\,h- and 48\,h-stimulated cells; 2,000 readout genes), in two settings. Our main task is \emph{cross-state
@@ -44,8 +75,11 @@ ones, and more prior knowledge, joint training on both cell types and fine-tunin
 Training on the per-knockdown skill loss raises mean skill but mostly on weak knockdowns, at a cost on strong ones. A
 measurement in a related T
 cell state is worth far more than any gene representation, and evaluations of transfer must keep input and
-answer on separate donors.
-\end{abstract}
+answer on separate donors.}
+
+\keywords{Perturb-seq, CRISPRi, CD4$^+$ T cells, perturbation prediction, transfer learning, evaluation}
+
+\maketitle
 
 \section{Introduction}
 Knocking down a single gene changes the expression of many others, and mapping these
@@ -1251,6 +1285,6 @@ but not yet predicted.
 skill-weighted training: \texttt{28\_gated\_transfer.py --skillw}). Processed data are from the public S3 bucket linked by the CZI
 Virtual Cells Platform; GEO accession GSE314342.\par}
 
-\bibliographystyle{unsrtnat}
+\bibliographystyle{oup-plain}
 \bibliography{refs}
 \end{document}
