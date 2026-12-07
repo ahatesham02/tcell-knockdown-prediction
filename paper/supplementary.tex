@@ -1,8 +1,7 @@
 %% CAP 6545 supplementary material in the OUP General Template (oup-authoring-template v1.5, Overleaf),
-%% one-column layout as allowed by the template (\onecolumn) so that the wide tables fit.
+%% two-column layout (template default); wide tables and figures span both columns.
 
 \documentclass[unnumsec,webpdf,contemporary,large]{oup-authoring-template}%
-\onecolumn
 
 \usepackage{booktabs}
 \usepackage{placeins}
@@ -44,91 +43,15 @@
 
 \title[Supplementary material]{Supplementary material: Predicting gene knockdown effects in primary human T cells across activation states}
 
-\author[1,$\ast$]{Ahatesham Bhuiyan}
+\author[1]{Ahatesham Bhuiyan}
 
 \address[1]{\orgdiv{Department of Computer Science}, \orgname{University of Central Florida}, \orgaddress{\state{Orlando, FL}, \country{USA}}}
 
-\corresp[$\ast$]{Corresponding author. CAP 6545 Machine Learning for Biomedical Data. Full methods and results.}
-
-\abstract{Predicting how knocking down one gene changes the rest of the transcriptome could reduce the number of
-CRISPR experiments needed. We study this on a genome-scale CRISPRi Perturb-seq screen in primary human
-CD4$^+$ T cells published after all models we test were trained (4,903 knockdowns of 2,656 genes in resting,
-8\,h- and 48\,h-stimulated cells; 2,000 readout genes), in two settings. Our main task is \emph{cross-state
-transfer}: a gene has been screened in one or two T cell states, and its effect in another state is wanted. We
-propose a gated cross-state model that combines a per-gene carry-over regression on the measured source effect
-with a stack of gene-feature models, weighted per knockdown by a learned gate. Because all states were measured
-in the same donors, plain cross-validation rewards models for copying shared donor noise and reports $+21\%$ to
-$+35\%$ skill. In a noise-free design, with the source effect from one donor pair and the target effect from the
-other, the gated model reaches $+6.1\%$ to $+9.9\%$ MSE skill over the mean baseline (mean $+7.6\%$). It beats
-ridge regression on the source effect ($+6.2\%$) in all nine tasks and gives five times the skill of gene features
-and the K562 effect ($+1.5\%$). Training the cross-state expert on every pairing of donor halves adds 1.4 points.
-This is about 39\% of the skill a perfect model would reach on the same noisy targets, and two source states beat
-one ($+9.1\%$ against $+6.8\%$). In the second setting, genes never screened in T cells, pretrained gene features
-(ESM~C, scGPT) and a STRING network embedding barely beat the mean of training knockdowns, and a gene's measured
-effect in the K562 cell line is the most useful input. The same gated framework with K562 as the source is the
-best model on our skill score and on the metrics of GEARS, scGPT and Ahlmann-Eltze et al., in every state and
-fold and on held-out donors, but it reaches only $+1.4\%$ to $+1.7\%$ skill, about 6\% of a perfect model.
-Noise-corrected comparisons show that effects are largely shared across activation states (median $r=0.60$;
-the 5.6\% that are strongly activation-specific are enriched for oxidative phosphorylation) but much less with
-K562 (median $r\approx0.3$). The gate recognizes reliable K562 effects but cannot separate shared from rewired
-ones, and more prior knowledge, joint training on both cell types and fine-tuning scGPT or ESM~C do not help.
-Training on the per-knockdown skill loss raises mean skill but mostly on weak knockdowns, at a cost on strong ones. A
-measurement in a related T
-cell state is worth far more than any gene representation, and evaluations of transfer must keep input and
-answer on separate donors.}
+\abstract{This supplement gives the full methods and all additional results behind the main report, \textit{Predicting gene knockdown effects in primary human T cells across activation states}. The introduction, related work and discussion are in the main report and are not repeated here. Sections follow the order of the analysis: data, methods, and then results for cross-state transfer, genes never screened in T cells, noise ceilings, comparisons with cell lines, and the extensions that did not help.}
 
 \keywords{Perturb-seq, CRISPRi, CD4$^+$ T cells, perturbation prediction, transfer learning, evaluation}
 
 \maketitle
-
-\section{Introduction}
-Knocking down a single gene changes the expression of many others, and mapping these
-effects is central to finding drug targets. Perturb-seq measures them directly by pairing
-pooled CRISPR screens with single-cell RNA sequencing~\cite{dixit2016perturbseq,replogle2022genome},
-but testing every gene in every cell type and state remains expensive. Machine learning
-models that predict the transcriptome-wide effect of an \emph{unseen} knockdown could
-prioritize which experiments to run. A wave of pretrained models has been proposed for
-this purpose, including single-cell foundation models such as scGPT~\cite{cui2024scgpt},
-graph-based models such as GEARS~\cite{roohani2024gears}, and the recent State
-model~\cite{adduri2025state}. However, a careful 2025 study found that deep models do
-not yet outperform simple linear baselines~\cite{ahlmanneltze2025linear}, and most
-benchmarks use cancer cell lines such as K562.
-
-We study this in a harder and more relevant setting: primary human CD4$^+$ T cells from four donors, at
-rest and after 8\,h and 48\,h of activation, using a genome-scale CRISPRi Perturb-seq screen published in
-August 2026~\cite{zhu2026perturbseq}. Because the data appeared after all models we test were trained, it is a
-clean held-out test. Two settings matter in practice. In the first, a gene has been screened in T cells, but not
-in the state of interest; for example, its knockdown was measured in resting cells and its effect after
-activation is wanted. In the second, the gene has never been screened in T cells, and only prior knowledge and
-cell-line measurements are available. Our contributions are:
-(i) a gated cross-state transfer model that predicts a gene's effect in one T cell state from its measured effect
-in one or two others, combining a per-gene carry-over regression with gene-feature models through a learned
-per-knockdown gate;
-(ii) a noise-free evaluation of transfer, in which input and answer come from disjoint donors, with the skill of
-a perfect model as a ceiling; it shows that plain cross-validation overstates transfer skill about fourfold;
-(iii) for genes never screened in T cells, a leakage-free benchmark of pretrained (ESM~C~\cite{esmc2024}, scGPT)
-and network (STRING~\cite{szklarczyk2023string}) gene features against linear baselines, scored with our skill
-measure and with the metrics of earlier papers, replicated on held-out donors, with an ablation of literature
-evidence and a test of the State model;
-(iv) the same gated framework with the K562 cell line as the source, which improves on the best stack of models in
-cross-validation and on held-out donors, and an analysis of where it fails; and
-(v) noise-corrected maps of which knockdown effects change with activation and which are unique to T cells
-compared with four cell lines, with pathway enrichment.
-
-\section{Related work}
-\textbf{Perturbation prediction.} CPA~\cite{lotfollahi2023cpa} and GEARS~\cite{roohani2024gears}
-learn perturbation embeddings, the latter using a gene-interaction graph so that unseen
-perturbations can be predicted. scGPT~\cite{cui2024scgpt} fine-tunes a transformer
-pretrained on 33 million cells, and State~\cite{adduri2025state} models sets of cells.
-\textbf{Simple baselines.} Ahlmann-Eltze et al.~\cite{ahlmanneltze2025linear} showed that
-the mean of training perturbations and a linear model on PCA gene embeddings match or beat
-these models on single and double perturbations. We adopt both as baselines.
-\textbf{T cell screens.} Zhu et al.~\cite{zhu2026perturbseq} knocked down 11,526 genes in
-22 million primary CD4$^+$ T cells; they analyzed regulators of T cell programs but did not
-benchmark predictive models.
-\textbf{Combining models.} Stacking fits weights for several models on out-of-fold predictions;
-feature-weighted linear stacking~\cite{sill2009fwls} lets these weights depend on input features. Our gated
-model uses this idea to decide when a cell-line measurement transfers to primary cells.
 
 \section{Data}
 \label{sec:data}
@@ -145,7 +68,7 @@ other genes change significantly (Table~\ref{tab:funnel}). This leaves 4,903 kno
 2,656 genes. Among targets kept in more than one condition, 619 are kept in two and 814 in
 all three conditions.
 
-\begin{table}[t]
+\begin{table}[t]\footnotesize\setlength{\tabcolsep}{4pt}
 \centering
 \caption{Knockdowns remaining after each filter.}
 \label{tab:funnel}
@@ -166,14 +89,14 @@ $\geq$10 downstream genes & 1,571 & 1,674 & 1,658 & 2,656 \\
 changed by $\geq$202 of them). The readout set is shared by all conditions and models.
 The median kept knockdown changes 65--70 genes significantly (Figure~\ref{fig:data}a).
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=\linewidth]{data_overview.png}
+\includegraphics[width=0.7\textwidth]{data_overview.png}
 \caption{\textbf{Data overview.} (a) Number of genes changed per kept knockdown.
 (b) Pearson correlation of the same knockdown's effect between two conditions.
 (c) Correlation of each knockdown with the mean of all other knockdowns in the same condition.}
 \label{fig:data}
-\end{figure}
+\end{figure*}
 
 \section{Methods}
 \subsection{Task and evaluation}
@@ -301,7 +224,7 @@ pair $b$. No prediction then shares measurement noise with its target. Gate inpu
 only, because four-donor descriptors (for example donor agreement of the source effect) partly describe pair
 $b$; using them inflated the gated model by about 0.9 points in a check. Restricting to knockdowns with
 per-pair estimates leaves 522 to 701 knockdowns per task. Skill is averaged over knockdowns within each fold, then
-over five folds and six splits. As the ceiling we compute the skill a perfect model would reach against the
+over five folds and six splits. As the noise ceiling we compute the skill of the noise-free effect itself against the
 pair-$b$ target: with $\mathrm{var}(e_b)\approx\overline{(y_a-y_b)^2}/2$ per knockdown (target gene excluded), it is
 $1-\mathrm{var}(e_b)/\overline{(y_b-m)^2}$. For comparison we also report plain cross-validation with four-donor
 estimates, which shares noise and is therefore inflated.
@@ -328,29 +251,11 @@ we call this $r_\mathrm{corr}$ and require $r_\mathrm{split}\geq0.1$ in both sta
 genes changed when stimulated. As a first, coarser check we also used the guide-level agreement
 reported in the DE summary table (available for 71\% of kept knockdowns, donor-pair agreement for
 a further 19\%) to select knockdowns with reproducible effects.
-\textbf{Skill ceiling.} A perfect model predicts the noise-free effect $s$; against the four-donor target
-$y=s+e$ its MSE is $\mathrm{var}(e)$, so its skill is $1-\mathrm{var}(e)/\overline{(y-m)^2}$ with $m$ the
+\textbf{Skill ceiling.} The ceiling is the skill of the noise-free effect $s$ itself, a property of the data rather
+than of any model; against the four-donor target $y=s+e$ its MSE is $\mathrm{var}(e)$, so its skill is $1-\mathrm{var}(e)/\overline{(y-m)^2}$ with $m$ the
 mean effect. Taking $y\approx(y_A+y_B)/2$ for donor halves $A$ and $B$, we estimate $\mathrm{var}(e)$ per
 knockdown as $\overline{(y_A-y_B)^2}/4$ over the readout genes (target excluded), averaged over the three
 splits. This is an approximation, since the four-donor DESeq2 fit is not exactly the mean of the halves.
-
-\subsection{STRING evidence ablation}
-STRING scores combine evidence channels. We recomputed combined scores from channel subsets with
-STRING's rule (each channel's prior of 0.041 removed, channels combined as independent evidence,
-prior added back), kept edges $\geq$0.4, embedded each network as above and reran ridge with
-the same folds. ``No literature'' excludes text mining and curated databases and keeps
-experiments, co-expression and genomic context.
-
-\subsection{State zero-shot evaluation}
-The released State transition models~\cite{adduri2025state} encode perturbations one-hot and so
-cannot predict knockdowns of unseen genes. ST-HVG-Replogle ``zero-shot Jurkat'' was trained on
-K562, RPE1 and HepG2 CRISPRi Perturb-seq and predicts the same knockdowns in Jurkat cells, which
-it never saw. We take its predicted log fold changes (and, as a reference, the real Jurkat
-measurements) for the 346--397 knockdowns per condition shared with our data, over the 605
-readout genes it predicts, and correlate them with our measured effects. Because sources differ in
-scale and in their shared response, we report Pearson $r$ and a knockdown-specific $r$ after
-subtracting each source's mean over the evaluated knockdowns. Our mean baseline and STRING ridge
-model are scored on the same knockdowns and genes with out-of-fold predictions.
 
 \subsection{Pathway enrichment}
 For knockdown genes testable for state specificity (one score per gene: the lower $r_\mathrm{corr}$
@@ -391,39 +296,9 @@ line lacks the gene) with one indicator per line. Because only K562 has a replic
 similarity to T cells without noise correction, on the 1,344 knockdowns measured in all four lines.
 \textbf{Additional metrics.} Following recent benchmarks, we also report a discrimination score (for each test
 knockdown, the fraction of other test knockdowns whose true deviation from the training mean is closer to its
-predicted deviation than its own; 0 is perfect and 0.5 is chance) and the overlap of the top 50 genes ranked by
+predicted deviation than its own; 0 is best and 0.5 is chance) and the overlap of the top 50 genes ranked by
 $|$predicted$|$ and $|$true$|$ log fold change. \textbf{Held-out donors.} The ridge models with cell-line features
 were also trained on one donor pair and scored against the other pair, as in Section~\ref{sec:statespec}.
-
-\subsection{Improved models: multi-condition stacking and a graph neural network}
-\label{sec:improved_methods}
-\textbf{Pooled multi-condition ridge.} Effects are largely shared across states, so a pooled
-ridge model is trained on the training knockdowns of all three states at once (about three times
-the data), each state keeping its own mean. Because the same gene appears in up to three states
-with identical features, the penalty is chosen by 5-fold cross-validation \emph{grouped by gene};
-leave-one-row-out selection leaks across a gene's rows and chose penalties far too weak in a pilot.
-\textbf{Stacking.} Base models are per-condition ridge on ESM~C, STRING, scGPT contextual,
-literature-free STRING and data PCA; pooled ridge on ESM~C, STRING, scGPT contextual and
-literature-free STRING; and a pooled multi-task MLP (two hidden layers of 512 units on 256
-principal components of ESM~C, scGPT and literature-free STRING features plus a state indicator).
-For each outer fold, base models are refitted on inner 5-fold (gene-grouped) splits of the training
-genes; non-negative least squares on these out-of-fold predictions gives one weight per base model
-and state. The raw weights sum to about 2.4, because inner models (trained on 80\% of the genes)
-shrink more than the final ones, and over-amplified the final predictions; we therefore normalize the
-weights to sum to one (convex stacking), which preserves the calibration of the base models. The
-\emph{literature-free} stack excludes both STRING models that use text mining and curated databases.
-In a second run (Section~\ref{sec:k562}) per-condition and pooled ridge on the measured K562 effect were
-added as base models; K562 measurements contain no literature, so they enter both stacks.
-\textbf{Graph neural network.} Nodes are all 10,282 measured genes; edges are literature-free
-STRING plus a 10-nearest-neighbour graph of ESM~C embeddings (cosine). Node inputs are ESM~C (64
-principal components) and scGPT token (32) features, the knockdown's measured effect in the same state
-for training genes (64 principal components of the training residuals) with a visibility flag, and a
-state indicator. Two residual graph-convolution layers (128 units, dropout 0.5) feed a linear decoder
-onto the top 64 principal components of the residuals, shared across states. In every training step
-50\% of training labels are hidden and the loss is computed on them, so the network learns to infer a
-knockdown's effect from its features and from neighbours' measured effects; 10\% of training genes are
-held out for early stopping and for one calibration (shrinkage) factor per state. Three seeds are
-averaged.
 
 \subsection{Transferability-gated transfer}
 \label{sec:gated_methods}
@@ -460,62 +335,6 @@ learn, from properties of a gene that do not depend on T cells, when a cell-line
 to primary cells. Because the gate is fitted without the test knockdown's T cell data, its values can be
 checked against the noise-corrected categories of Section~\ref{sec:k562}, which do use those data.
 
-\subsection{More knowledge sources and rewiring-aware gate inputs}
-\label{sec:know_methods}
-Two extensions follow recent work. \textbf{Knowledge features.} PRESAGE~\cite{presage2025} combines gene
-embeddings from many knowledge bases, and GenePert~\cite{genepert2024} shows that language-model gene
-embeddings with ridge regression are strong. We add three gene features: GO biological process and
-Reactome plus KEGG membership (sets of 5 to 500 genes, TF-IDF weighted, truncated SVD to 128 dimensions),
-and a language-model embedding (hidden states of Qwen2.5-1.5B-Instruct, released in 2024, for the prompt
-``The human gene SYMBOL encodes a protein whose function is'', PCA to 128 dimensions). All three are
-literature-derived. Each enters the stack as per-condition and pooled ridge base models, and the gated
-model's feature expert may use them. \textbf{Rewiring-aware gate inputs.} The gate in
-Section~\ref{sec:gated} recognizes reliable K562 effects but not rewired ones. We add four inputs that
-describe the target's context without T cell knockdown data: the mean difference between the T cell and
-K562 expression percentiles of its STRING partners, the same over genes that share a gene set with it,
-the share of its gene sets that are immune or T cell sets, and the log number of its gene sets.
-A $2\times2$ design (old or new base models, old or new gate inputs) on the same folds separates the two ideas.
-
-\subsection{Joint training on K562 and T cells}
-\label{sec:joint_methods}
-Large perturbation models~\cite{miladinovic2025lpm} pool experiments from many contexts and represent the
-perturbation, the measured gene and the context separately, so that rules shared across contexts are
-learned from all data. We test a linear version. Each knockdown is described by gene features $f$
-(STRING or ESM~C, reduced to 128 principal components), and the effect on measured gene $j$ is
-$f^\top(w^\mathrm{shared}_j + w^\mathrm{T}_j)$ in T cells and $f^\top(w^\mathrm{shared}_j + w^\mathrm{K}_j)$ in
-K562. One ridge regression on augmented features ($[f, sf, 0]$ for T cell rows, $[f, 0, sf]$ for K562 rows)
-fits all three parts; the penalty pulls effects into the shared part unless the cell types differ, so
-$w^\mathrm{T}-w^\mathrm{K}$ is where rewiring is learned, and $s$ sets how cheap the cell-type-specific
-parts are. Rows are the T cell training knockdowns of one state plus the 7,775 K562 knockdowns whose target
-has features (a test gene's K562 measurement is allowed, as for the K562 feature). Measured genes expressed
-in K562 use both cell types, with each K562 column scaled to the T cell column's spread; the others use T cell
-rows only. The penalty and $s$ (0.5, 1 or 2) are chosen on 20\% of the T cell training genes. The joint models
-on STRING and ESM~C enter the stack and the gated model's feature expert as additional base models.
-
-\subsection{Fine-tuning pretrained encoders and the training objective}
-\label{sec:ft_methods}
-So far the pretrained models enter only as frozen embeddings with a ridge map. We also fine-tune them end to end
-for genes never screened in T cells, on the same five gene folds, on a university GPU cluster (NVIDIA V100).
-\textbf{scGPT.} The input is the condition's context of 1,992 genes expressed in controls plus the knocked-down
-gene. The bottom layers are frozen and their outputs cached; the top $K$ of the 12 transformer layers are trained
-($K=0$, 6 or 12). Context tokens attend only to context tokens, and the knockdown token to the context and
-itself. A bilinear head maps the knockdown token's output to the 2,000-gene deviation from the training mean, one
-head per state, and starts at zero so that training begins at the mean baseline. \textbf{ESM~C 600M.} The top
-12 of the 36 transformer blocks are trained (the rest frozen), on the protein sequence cropped at random to 1,022
-residues during training and centred at test time; the mean-pooled output passes through a two-layer head
-($1{,}152\rightarrow256\rightarrow3\times2{,}000$) that predicts all three states at once, again started at zero.
-The same model with all blocks frozen (head only) is the control. Both use AdamW with a smaller learning rate
-for the encoder than for the head, mixed precision, and early stopping on 10\% of the training genes, whose
-predictions also fit a shrinkage factor toward the mean. \textbf{Training objective.} With the plain squared
-error, strong knockdowns dominate the loss and the models did not beat the mean on held-out genes. We therefore
-train with the loss behind our skill score: each knockdown's squared error over the readout genes (target gene
-excluded) is divided by that knockdown's error under the mean baseline, floored at the 5th percentile, so every
-knockdown counts equally. \textbf{Skill-weighted ridge and stacks.} The same weights can be used in any linear
-model. We refit single-feature ridge models with them, and the whole K562 gated model of
-Section~\ref{sec:gated_methods} (every per-state and pooled ridge, the multi-task MLP, the stacking weights and
-the gate), with penalties chosen by grouped cross-validation on the weighted error. A tempered version uses the
-square root of the weights.
-
 \section{Results}
 \subsection{The data limit what any model can achieve}
 Three properties of the screen frame all results (Figure~\ref{fig:data}).
@@ -546,42 +365,43 @@ an earlier version with expert A trained on one pairing, the gate added 0.4 to 1
 correcting the size of a noisier expert A, which training on all pairings now does directly. Two source states
 help ($+9.1\%$ against $+6.8\%$ for one), and 8\,h$\rightarrow$48\,h is the easiest single transfer ($+7.5\%$).
 
-\textbf{How close to a perfect model?} Against the same half-donor targets, a perfect model would reach $13.7\%$ to
-$22.9\%$ skill (mean 19.4\%), so the gated model captures 32\% to 48\% of the achievable skill (mean 39\%). For genes
-never screened in T cells, the best model captures about 6\% (Section~\ref{sec:gated}).
+\textbf{The noise ceiling.} Against the same half-donor targets, even the noise-free effect itself would reach only
+$13.7\%$ to $22.9\%$ skill (mean 19.4\%), because the rest of the error is measurement noise. The gated model's
+$+7.6\%$ should be read against this ceiling rather than against 100\%. For genes never screened in T cells, the best
+model stays below 2\% skill (Section~\ref{sec:gated}).
 
 \textbf{Shared noise inflates plain cross-validation.} When both effects are four-donor estimates from the same
 donors, the same gated model appears to reach $+21\%$ to $+35\%$ skill (mean $+27.7\%$), and the rest-to-activated
 ridge model $+23.8\%$ and $+16.7\%$ at 8\,h and 48\,h, against $+4.1\%$ and $+3.6\%$ without shared noise. Part of the
 difference is that four-donor targets are less noisy, but the four-donor ceiling is only 34.5\%
-(Table~\ref{tab:skillceiling}), and $+27.7\%$ would mean capturing about 80\% of it, against 39\% in the noise-free
-design. Most of the apparent skill is donor and guide noise that the source and target estimates share, which a
+(Table~\ref{tab:skillceiling}), so $+27.7\%$ would come close to it, while the noise-free design gives $+7.6\%$
+against a ceiling of 19.4\%. Most of the apparent skill is donor and guide noise that the source and target estimates share, which a
 model that copies the source effect reproduces. Any evaluation of transfer between conditions measured in the same
 donors or samples needs this separation.
 
-\begin{table}[!htbp]
+\begin{table*}[!htbp]\footnotesize\setlength{\tabcolsep}{4pt}
 \centering
 \caption{\textbf{Cross-state transfer without shared noise.} MSE skill (\%) when source effects come from one
 donor pair and target effects (training and test) from the other, mean over five gene folds and six donor
 splits. $n$: knockdowns with per-pair estimates. Feat.\,+\,K562: expert B, a convex stack of ridge models on the
 K562 effect, STRING, ESM~C and scGPT. Source PCA: ridge on 100 principal components of the source effect. Expert A:
-per-gene carry-over plus ridge map. Stack: convex stack of experts A and B. Gated: the proposed model. Perfect model:
+per-gene carry-over plus ridge map. Stack: convex stack of experts A and B. Gated: the proposed model. Noise ceiling:
 skill of the noise-free effect against the half-donor target. Same donors: gated model in plain cross-validation with
 four-donor estimates, inflated by shared noise. Bold: best model per task.}
 \label{tab:xs}
 \scriptsize
 \setlength{\tabcolsep}{3pt}
 \input{tables/cross_state.tex}
-\end{table}
+\end{table*}
 
-\begin{figure}[!htbp]
+\begin{figure*}[!htbp]
 \centering
-\includegraphics[width=\linewidth]{fig_cross_state.png}
-\caption{\textbf{Cross-state transfer.} (a) Skill without shared noise, mean over the nine tasks; the perfect model
-is the ceiling for these half-donor targets. (b) The gated model scored with the same donors for source and target
-(light) and with different donors (dark), with the perfect-model skill for the different-donor targets.}
+\includegraphics[width=0.7\textwidth]{fig_cross_state.png}
+\caption{\textbf{Cross-state transfer.} (a) Skill without shared noise, mean over the nine tasks; the noise ceiling
+is the limit set by measurement noise for these half-donor targets. (b) The gated model scored with the same donors for source and target
+(light) and with different donors (dark), with the noise ceiling for the different-donor targets.}
 \label{fig:xs}
-\end{figure}
+\end{figure*}
 
 \subsection{Genes never screened in T cells: network and protein features beat the mean baseline}
 Table~\ref{tab:main} and Figure~\ref{fig:main} compare all models. As
@@ -610,7 +430,7 @@ overfits despite dropout, weight decay and early stopping. Using the DESeq2 $z$-
 of the log fold change as target, run for the baselines and scGPT models only, gives the same
 picture: gains over the mean of at most $+0.35\%$ skill (not shown).
 
-\begin{table}[t]
+\begin{table*}[t]\footnotesize\setlength{\tabcolsep}{4pt}
 \centering
 \caption{\textbf{Five-fold cross-validation by target gene, all 4,903 knockdowns.} $r$:
 Pearson correlation over 2,000 readout genes; $r_\mathrm{resid}$: correlation after removing
@@ -619,15 +439,15 @@ best value per column in bold.}
 \label{tab:main}
 \scriptsize
 \input{tables/main_table.tex}
-\end{table}
+\end{table*}
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=\linewidth]{fig_main.png}
+\includegraphics[width=0.7\textwidth]{fig_main.png}
 \caption{\textbf{Models by feature set.} Left and middle: all knockdowns; right:
 the 2,084 knockdowns that change $\geq$100 genes. Error bars: SD over five folds.}
 \label{fig:main}
-\end{figure}
+\end{figure*}
 
 \subsection{Gains concentrate in strong knockdowns}
 Splitting test knockdowns by the number of genes they change (Figure~\ref{fig:strength})
@@ -637,27 +457,19 @@ MLP: down to $-1.7\%$); only the expression-only ridge model is level with it ($
 Skill then rises with strength: for the STRING model to $+0.77\%$ (100--249 genes),
 $+2.23\%$ (250--999) and $+3.32\%$ ($\geq$1,000), with $r_\mathrm{resid}$ rising from 0.044 to
 0.207; for ESM~C to $+0.53\%$, $+1.21\%$ and $+1.34\%$. This tracks the guide-level
-reproducibility above. On the 2,084 strong knockdowns (Table~\ref{tab:strong}), STRING
+reproducibility above. On the 2,084 strong knockdowns, STRING
 reaches $+1.33\%$, $+2.00\%$ and $+2.16\%$ skill, 3--7 times the linear PCA baseline
 ($+0.44\%$, $+0.30\%$, $+0.61\%$).
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=\linewidth]{fig_strength.png}
+\includegraphics[width=0.7\textwidth]{fig_strength.png}
 \caption{\textbf{Performance by knockdown strength}, pooled over conditions, for the mean
 baseline, the linear PCA baseline, ridge on ESM~C (layer 24) and the best model (ridge on the
 STRING embedding).}
 \label{fig:strength}
-\end{figure}
+\end{figure*}
 
-\begin{table}[t]
-\centering
-\caption{\textbf{As Table~\ref{tab:main}, restricted to the 2,084 knockdowns that change
-$\geq$100 genes.}}
-\label{tab:strong}
-\scriptsize
-\input{tables/main_table_strong.tex}
-\end{table}
 
 \subsection{Results replicate across donors, but models miss most reproducible signal}
 \label{sec:noise}
@@ -680,7 +492,7 @@ signal is simply not predicted by current gene features. Consistent with this, o
 knockdowns whose guide-level agreement is high (reliability $\geq$0.4), STRING's skill is
 $+2.21\%$, $+2.66\%$ and $+2.84\%$, and ESM~C's $+0.73\%$, $+1.30\%$ and $+1.65\%$.
 
-\begin{table}[t]
+\begin{table*}[t]\footnotesize\setlength{\tabcolsep}{4pt}
 \centering
 \caption{\textbf{Donor-held-out evaluation}: trained on one donor pair, tested on the other pair's
 estimates for test genes; mean over 3 splits $\times$ 2 directions $\times$ 5 folds; 3,300
@@ -688,9 +500,9 @@ knockdowns. Skill in \%.}
 \label{tab:donor}
 \scriptsize
 \input{tables/donor_heldout.tex}
-\end{table}
+\end{table*}
 
-\begin{table}[t]
+\begin{table*}[t]\footnotesize\setlength{\tabcolsep}{4pt}
 \centering
 \caption{\textbf{Noise ceiling against half-data (two-donor) targets} ($\sqrt{r_\mathrm{split}}$),
 by knockdown strength, with donor-held-out accuracy. ``of ceiling'': STRING $r_\mathrm{resid}$ as
@@ -698,124 +510,16 @@ a fraction of the knockdown-specific ceiling.}
 \label{tab:ceiling}
 \scriptsize
 \input{tables/donor_ceiling.tex}
-\end{table}
+\end{table*}
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=\linewidth]{fig_donor.png}
+\includegraphics[width=0.7\textwidth]{fig_donor.png}
 \caption{\textbf{Donor-level analyses.} Left: noise ceiling from independent donor halves and
 donor-held-out accuracy by knockdown strength. Middle: donor-held-out MSE skill (SD over folds and
 splits). Right: noise-corrected rest-vs-stimulated correlation of 792 testable knockdowns.}
 \label{fig:donor}
-\end{figure}
-
-\subsection{STRING's advantage is mostly literature knowledge}
-Rebuilding STRING from evidence subsets (Table~\ref{tab:ablation}) shows that text mining alone
-matches the full network ($+0.63\%$, $+0.33\%$, $+0.82\%$ vs.\ $+0.57\%$, $+0.56\%$, $+0.85\%$),
-whereas the network without text mining and curated databases gives $+0.25\%$, $-0.67\%$,
-$+0.15\%$, and experiments alone $+0.19\%$, $-0.09\%$, $+0.09\%$. The literature-free networks
-cover fewer targets and are sparser, so we also compared all variants on the 4,222 knockdowns whose
-target is embedded in every network: averaged over states, the full network gives $+0.88\%$, text
-mining $+0.77\%$, curated databases $+0.29\%$, no literature $+0.14\%$ and experiments $+0.08\%$.
-ESM~C, which uses only the protein sequence, gives $+0.42\%$ on the same set and is therefore the
-best literature-free model. In the donor-held-out evaluation, the literature-free network is again
-near or below the mean ($-0.06\%$, $-0.35\%$, $+0.03\%$). The screen was published after STRING
-v12 (2023), so this is prior knowledge rather than leakage, but it means the STRING result partly
-reflects how well a gene is studied.
-
-\begin{table}[t]
-\centering
-\caption{\textbf{STRING evidence ablation} (ridge, MSE skill in \%). ``Targets'': share of
-target genes embedded; ``Common set'': mean skill over states on the 4,222 knockdowns whose target
-is embedded in all of the full, text-mining, no-literature and experiments networks.}
-\label{tab:ablation}
-\scriptsize
-\input{tables/string_ablation.tex}
-\end{table}
-
-\subsection{State's cell-line predictions transfer weakly to primary T cells}
-\label{sec:state}
-State's zero-shot predictions for Jurkat correlate with our measured effects at $r=0.07$--$0.13$
-(Table~\ref{tab:state_model}, Figure~\ref{fig:statemodel}), below the mean baseline
-($r=0.24$--$0.26$), because the shared response of Jurkat cells differs from that of primary T
-cells. They do carry knockdown-specific signal ($r=0.072$, 0.067, 0.033 at rest, 8\,h, 48\,h;
-all $p<10^{-4}$, Wilcoxon), close to that of the real Jurkat measurements (0.089, 0.088, 0.070;
-the difference is significant only at 48\,h, $p<10^{-4}$). Our STRING model, trained on this
-screen without the test genes, is clearly better (0.122, 0.142, 0.184; $p\leq0.002$ vs.\ State).
-Knowledge from a T cell line, whether predicted or measured, transfers only weakly to primary T
-cells.
-
-\begin{table}[t]
-\centering
-\caption{\textbf{State zero-shot Jurkat predictions vs.\ primary T cells}: Pearson $r$ with our
-measured effects and knockdown-specific $r$ (each source minus its mean over the evaluated
-knockdowns), 605 genes, 346--397 knockdowns per condition.}
-\label{tab:state_model}
-\scriptsize
-\input{tables/state_jurkat.tex}
-\end{table}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\linewidth]{fig_state.png}
-\caption{\textbf{State model test.} Error bars: SEM over knockdowns.}
-\label{fig:statemodel}
-\end{figure}
-
-\subsection{Better models: stacking helps, a graph network does not}
-\label{sec:improved}
-Table~\ref{tab:final} and Figure~\ref{fig:final} summarize the post-midterm models. Convex stacking
-is the best model in every state ($+0.85\%$, $+0.86\%$, $+1.12\%$ skill), improving on STRING ridge by
-$+0.32$, $+0.30$ and $+0.29$ points (Wilcoxon $p=4\times10^{-4}$, $0.009$ and $0.09$) and raising
-$r_\mathrm{resid}$ from 0.076--0.096 to 0.098--0.109. The literature-free stack reaches $+0.69\%$,
-$+0.61\%$ and $+0.87\%$, improving on ESM~C ridge by $+0.32$ to $+0.45$ points (all $p\leq10^{-4}$) and
-matching or exceeding literature-based STRING ridge without any literature evidence. Pooling alone is
-not enough: a single pooled model gains in some states and loses in others, and the stack learns how
-much of each per-state and pooled model to use. Raw (non-normalized) stack weights gave $+0.87\%$,
-$+0.17\%$ and $+0.82\%$, showing the importance of the calibration step.
-
-The literature-free graph neural network beats the mean in every state ($+0.28\%$, $+0.18\%$,
-$+0.43\%$; $p\leq4\times10^{-4}$) but does not beat ridge on ESM~C ($p>0.7$), and adding it to the
-stack changes skill by at most 0.01 points. The multi-task MLP alone remains below the mean. In this
-benchmark, as in~\cite{ahlmanneltze2025linear}, added model complexity does not beat well-regularized
-linear models; the gain comes from combining complementary feature sets. Against the four-donor
-knockdown-specific noise ceiling, the full stack captures 22\% of the reproducible knockdown-specific
-signal (27\% for the strongest knockdowns) and the literature-free stack 20\%, up from 19\% (STRING)
-and 15\% (ESM~C): an improvement, but most reproducible signal is still not predicted.
-The gain replicates on held-out donors (Table~\ref{tab:final}): trained on two donors and tested
-on the other two, the full stack gives $+0.46\%$, $+0.64\%$ and $+0.91\%$ against STRING's $+0.12\%$,
-$+0.37\%$ and $+0.60\%$ ($p=6\times10^{-7}$, $5\times10^{-5}$, $0.016$), and the literature-free stack
-$+0.35\%$, $+0.46\%$ and $+0.67\%$ against ESM~C's $+0.06\%$, $+0.14\%$ and $+0.36\%$ (all
-$p<10^{-6}$), exceeding literature-based STRING ridge in every state.
-
-\textbf{Adding the K562 measurement.} With per-condition and pooled ridge on the measured K562 effect
-(Section~\ref{sec:k562}) as extra base models, the stack reaches $+1.14\%$, $+1.24\%$ and $+1.50\%$ on all
-4,903 knockdowns ($+0.29$ to $+0.38$ points over the previous stack, $p<10^{-5}$ in every state) and the
-literature-free stack $+1.03\%$, $+1.10\%$ and $+1.35\%$, now better than the previous literature-based stack
-($p\leq10^{-4}$). The K562 models receive the largest stack weight (0.66 per-condition, vs.\ 0.48 for STRING).
-On held-out donors the gain holds: $+0.66\%$, $+0.88\%$ and $+1.16\%$ for the full stack (previous stack
-$+0.46\%$, $+0.64\%$, $+0.91\%$) and $+0.59\%$, $+0.77\%$ and $+1.02\%$ for the literature-free one
-(paired over splits, $p<10^{-30}$; pairs share knockdowns across the six splits, so $p$-values are optimistic).
-The stacks now capture 28\% and 27\% of the reproducible knockdown-specific signal (Table~\ref{tab:final}).
-
-\begin{table}[t]
-\centering
-\caption{\textbf{Improved models} (5-fold CV by gene, MSE skill in \%). $r_\mathrm{resid}$: mean over
-states; donor-held-out: trained on two donors, tested on the other two (mean over states, 3 splits
-$\times$ 2 directions); ``of ceiling'': $r_\mathrm{resid}$ as a fraction of the knockdown-specific
-noise ceiling (3,300 knockdowns with donor data). $^\dagger$Uses literature-derived STRING evidence.}
-\label{tab:final}
-\scriptsize
-\input{tables/final_models.tex}
-\end{table}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\linewidth]{fig_final.png}
-\caption{\textbf{Improved models.} Left: MSE skill by state (error bars: SD over folds). Right:
-share of the knockdown-specific noise ceiling captured.}
-\label{fig:final}
-\end{figure}
+\end{figure*}
 
 \subsection{Copying the source effect is not enough}
 \label{sec:resttransfer}
@@ -843,7 +547,7 @@ cytoskeletal remodelling after T cell receptor stimulation. An earlier ranking b
 reliabilities had also proposed RAC2 and UQCRC2; neither is testable with the donor data because
 their resting effects do not replicate.
 
-\begin{table}[t]
+\begin{table}[t]\footnotesize\setlength{\tabcolsep}{4pt}
 \centering
 \caption{\textbf{Most activation-specific knockdowns} after noise correction with independent
 donor halves (top 12 of 44 with $r_\mathrm{corr}<0.3$). $r$ (cross-half): rest effect from one
@@ -853,7 +557,7 @@ donor pair vs.\ stimulated effect from the other.}
 \input{tables/state_specific_top.tex}
 \end{table}
 
-\begin{table}[t]
+\begin{table}[t]\footnotesize\setlength{\tabcolsep}{4pt}
 \centering
 \caption{\textbf{Gene sets enriched among activation-specific knockdowns} (FDR $<0.1$, rank test).
 Median $r_\mathrm{corr}$ of members vs.\ 0.55 for non-members.}
@@ -889,17 +593,17 @@ Wilcoxon $p\leq0.005$). As with the resting-to-activated transfer, a real measur
 context beats every pretrained representation, even when that context is a cancer cell line whose
 effects are mostly not shared.
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=\linewidth]{fig_celltype.png}
+\includegraphics[width=0.7\textwidth]{fig_celltype.png}
 \caption{\textbf{T cells versus K562.} (a) Noise-corrected correlation of the same knockdown between
 T cell states (blue) and between T cells and K562 (orange); dashed line: $r_\mathrm{corr}=0.3$.
 (b) Classes of reproducible T cell knockdowns. (c) MSE skill on the knockdowns screened in K562;
 error bars: SD over five folds.}
 \label{fig:celltype}
-\end{figure}
+\end{figure*}
 
-\begin{table}[t]
+\begin{table}[t]\footnotesize\setlength{\tabcolsep}{4pt}
 \centering
 \caption{\textbf{T cells versus K562.} Top: similarity of the same knockdown (median over
 knockdowns reproducible in both measurements). Bottom: MSE skill on the 4,314 knockdowns whose target was
@@ -907,54 +611,6 @@ screened in K562.}
 \label{tab:celltype}
 \small
 \input{tables/celltype.tex}
-\end{table}
-
-\subsection{Other cell lines, held-out donors and benchmark metrics}
-\label{sec:celllines}
-\textbf{Jurkat is not closer to primary T cells.} On the 1,344 knockdowns measured in all four lines, the
-median correlation with the T cell effect is similar for K562 (0.10--0.11), RPE1 (0.07--0.14) and Jurkat
-(0.08--0.11), and lowest for HepG2 (0.05--0.08) (Figure~\ref{fig:celllines}a; uncorrected for noise).
-Jurkat is slightly \emph{less} similar than K562 and RPE1 (paired median difference $-0.016$, $p<10^{-4}$),
-although it is a T cell line: a leukaemic, constantly dividing line does not recover the knockdown
-responses of primary T cells, consistent with the weak Jurkat transfer of the State model
-(Section~\ref{sec:state}).
-
-\textbf{The genome-wide K562 screen carries most of the value} (Table~\ref{tab:celllines},
-Figure~\ref{fig:celllines}b). On the knockdowns in all four lines, ridge on the K562 effect gives
-$+2.6\%$ to $+3.5\%$ skill, while each essential-gene line gives at most $+1.6\%$ (RPE1, rest) and
-Jurkat beats none of them ($p\geq0.01$ against K562). The K562 feature places each gene among
-9,852 measured knockdowns rather than about 2,400, which likely explains part of the gap. Combining all four
-lines with STRING gives $+1.27\%$, $+1.48\%$ and $+1.41\%$ on the 4,314 knockdowns in any line, close to K562
-plus STRING and the stack with K562 ($+1.22\%$, $+1.38\%$, $+1.62\%$); none is consistently better.
-
-\textbf{The gains replicate on held-out donors} (Figure~\ref{fig:celllines}c). Trained on two donors and scored
-against the other two, ridge on K562 plus STRING gives $+0.39\%$, $+0.70\%$ and $+1.01\%$ and four lines plus
-STRING $+0.47\%$, $+0.79\%$ and $+1.14\%$, against STRING's $+0.12\%$, $+0.37\%$ and $+0.60\%$ (all knockdowns
-with donor data; $p<10^{-10}$).
-
-\textbf{Benchmark metrics tell the same story.} The discrimination score improves from 0.500 (mean) to 0.489
-(STRING) and 0.472 (four lines plus STRING): models can rank a knockdown's true effect closer than chance, but only
-slightly. The top-50 gene overlap is 0.297 for the mean baseline and at most 0.305 for any model: most of the
-genes that change most are shared by all knockdowns, so this popular metric rewards the common response and
-barely separates models, which supports our choice of skill against the mean as the main score.
-
-\begin{figure}[!htbp]
-\centering
-\includegraphics[width=\linewidth]{fig_celllines.png}
-\caption{\textbf{Four cell lines.} (a) Median Pearson $r$ between T cell and cell-line effects on the 1,344
-knockdowns measured in all four lines. (b) MSE skill on the 4,314 knockdowns measured in at least one line.
-(c) Held-out donors, knockdowns in the K562 screen. Error bars: SD over folds (b) or folds and donor splits (c).}
-\label{fig:celllines}
-\end{figure}
-
-\begin{table}[!htbp]
-\centering
-\caption{\textbf{Models with measured cell-line effects} on the 4,314 knockdowns measured in at least one line.
-Discrimination (0 perfect, 0.5 chance) and top-50 DE-gene overlap: mean over states. Held-out donors: knockdowns
-in the K562 screen.}
-\label{tab:celllines}
-\scriptsize
-\input{tables/celllines.tex}
 \end{table}
 
 \subsection{A learned gate decides when to trust K562}
@@ -990,20 +646,20 @@ weakly (AUC 0.61, $p<10^{-4}$; 0.55 at rest, $p=0.15$). The gate therefore recog
 reliable effect, but not yet whether that effect is wired the same way in T cells, which is what the
 remaining reproducible signal would require.
 
-\begin{figure}[!htbp]
+\begin{figure*}[!htbp]
 \centering
-\includegraphics[width=\linewidth]{fig_gated.png}
+\includegraphics[width=0.7\textwidth]{fig_gated.png}
 \caption{\textbf{Transferability-gated transfer.} (a) MSE skill in cross-validation (bars) and on held-out
 donors (dots). (b) Mean gate per test knockdown (weight on the K562 expert) by the noise-corrected category of
 Section~\ref{sec:k562}, knockdowns screened in K562; the gate uses no T cell data of the knockdown.
 (c) Gate coefficients for standardized inputs, mean over states and folds.}
 \label{fig:gated}
-\end{figure}
+\end{figure*}
 
-\begin{table}[!htbp]
+\begin{table}[!htbp]\scriptsize\setlength{\tabcolsep}{2.5pt}
 \centering
 \caption{\textbf{Gated transfer against the current final model.} Same folds, base models and inner splits
-for every row. $r_\mathrm{resid}$ and discrimination (0 perfect, 0.5 chance): mean over states.
+for every row. $r_\mathrm{resid}$ and discrimination (0 best, 0.5 chance): mean over states.
 Donor-held-out: mean skill over states. Literature-free models below the line.}
 \label{tab:gated}
 \scriptsize
@@ -1021,20 +677,20 @@ training knockdowns. The table also shows why we do not use Pearson delta as the
 baseline already reaches $r=0.16$ to $0.30$ by predicting the response shared by all knockdowns, and
 the best model adds only about $0.03$. Skill against the mean removes this shared part.
 
-\textbf{How far from a perfect model?} On the 3,300 knockdowns with per-donor estimates, a perfect model
+\textbf{How far from the skill ceiling?} On the 3,300 knockdowns with per-donor estimates, the noise-free effect
 would reach a mean skill of 34\% to 36\% (34.5\% over states), rising from 20\% for knockdowns changing
 25--49 genes to 64\% for those changing at least 1,000 (Table~\ref{tab:skillceiling}). Gated transfer
-reaches $+2.1\%$ on these knockdowns ($+1.5\%$ on all), about 6\% of the ceiling. Its skill rises with
+reaches $+2.1\%$ on these knockdowns ($+1.5\%$ on all), far below this ceiling. Its skill rises with
 strength, to $+2.8\%$ (250--999 genes) and $+4.7\%$ ($\geq$1,000), and it is the best model in every strength
 bin from 50 genes upward; for the weakest knockdowns (10--24 genes, no donor estimates) the stack is slightly
 better ($+0.50\%$ against $+0.28\%$). For comparison, when the gene's effect has been measured in another T cell
-state, the gated cross-state model captures about 35\% of the achievable skill, judged without shared noise
+state, the gated cross-state model reaches $+7.6\%$ skill against a noise ceiling of 19.4\%, judged without shared noise
 (Section~\ref{sec:xs}). Gene features, cell-line measurements and the gate together close only a small part of the
 gap; a measurement in a closely related context closes far more.
 
-\begin{table}[!htbp]
+\begin{table}[!htbp]\scriptsize\setlength{\tabcolsep}{2.5pt}
 \centering
-\caption{\textbf{MSE skill (\%) by knockdown strength against the skill of a perfect model.} Model columns:
+\caption{\textbf{MSE skill (\%) by knockdown strength against the skill ceiling.} Model columns:
 all test knockdowns in the gated-transfer run, mean over states. Ceiling: knockdowns with per-donor
 estimates (the authors fitted these only for knockdowns changing $\geq$30 genes), estimated from donor halves.}
 \label{tab:skillceiling}
@@ -1042,7 +698,7 @@ estimates (the authors fitted these only for knockdowns changing $\geq$30 genes)
 \input{tables/skill_ceiling.tex}
 \end{table}
 
-\begin{table}[!htbp]
+\begin{table}[!htbp]\scriptsize\setlength{\tabcolsep}{2.5pt}
 \centering
 \caption{\textbf{Metrics from the literature} for the gated-transfer cross-validation run (same folds
 as Table~\ref{tab:gated}). Pearson $\Delta$: Pearson $r$ of predicted and true change from control over
@@ -1056,227 +712,23 @@ not the original fine-tuned models.}
 \input{tables/literature_metrics.tex}
 \end{table}
 
-\subsection{More prior knowledge does not close the gap}
-\label{sec:know}
-\textbf{The new features are useful alone but redundant in combination} (Table~\ref{tab:know},
-Figure~\ref{fig:know}a). Ridge on Reactome plus KEGG membership is the second-best single feature
-($+0.46\%$, $+0.37\%$, $+0.60\%$), behind STRING and ahead of ESM~C; GO is moderate
-($+0.25\%$, $+0.21\%$, $+0.52\%$) and the language-model embedding is weak ($+0.07\%$, $+0.00\%$, $+0.18\%$).
-Added to the gated model they change skill by at most $+0.05$ points ($+1.37\%$, $+1.47\%$, $+1.77\%$ against
-$+1.37\%$, $+1.42\%$, $+1.74\%$; $p\geq0.29$), and added to the plain stack they raise the share of the
-noise ceiling only from 28.4\% to 29.2\%.
-STRING already contains most of this pathway knowledge.
-On held-out donors the gated model with knowledge features gives $+0.81\%$, $+1.05\%$, $+1.30\%$ against
-$+0.82\%$, $+1.00\%$, $+1.31\%$: slightly lower at rest and 48\,h and slightly higher at 8\,h, so the
-knowledge features do not help on new donors either.
+\subsection{Additional analyses in brief}
+\label{sec:brief}
+Several further analyses did not change the conclusions. We summarize them here; details are in the development log of the code repository.
 
-\textbf{Rewiring-aware inputs point the right way but are too weak.} The gate trusts K562 less when the
-target's network and pathway partners are more active in T cells than in K562 (negative coefficients at all
-three states), as expected for rewiring. But skill does not change ($+1.38\%$, $+1.42\%$, $+1.73\%$; $p\geq0.27$;
-held-out donors $+0.82\%$, $+0.99\%$, $+1.30\%$), and the gate still barely separates shared from rewired effects
-(AUC 0.613 against 0.608).
-Fold 0 alone had suggested a clear gain from the knowledge features, which disappeared over all five folds.
+\textbf{STRING evidence.} Rebuilding STRING from evidence subsets shows that text mining alone matches the full network, whereas the network without text mining and curated databases is near the mean baseline. On the 4,222 knockdowns embedded in every network, the full network gives $+0.88\%$ skill, text mining $+0.77\%$, curated databases $+0.29\%$ and experiments alone $+0.08\%$; ESM~C ($+0.42\%$) is the best model without literature.
 
-\begin{figure}[!htbp]
-\centering
-\includegraphics[width=\linewidth]{fig_knowledge.png}
-\caption{\textbf{More knowledge and rewiring inputs.} (a) Single knowledge features (ridge), mean skill over states.
-(b) The $2\times2$ comparison in cross-validation (bars) and on held-out donors (dots). (c) Gate separation of
-shared from rewired K562 effects (0.5 = chance).}
-\label{fig:know}
-\end{figure}
+\textbf{State zero-shot.} The released State model's predictions for Jurkat correlate with our measured effects at $r=0.07$ to 0.13, below the mean baseline ($r=0.24$ to 0.26). Their knockdown-specific signal is close to that of real Jurkat measurements and below our STRING model.
 
-\begin{table}[!htbp]
-\centering
-\caption{\textbf{Knowledge features and rewiring-aware gate inputs.} Same folds and base predictions for every row.
-$r_\mathrm{resid}$ and discrimination: mean over states; donor-held-out: mean skill over states.}
-\label{tab:know}
-\scriptsize
-\input{tables/knowledge.tex}
-\end{table}
+\textbf{Stacking and a graph network.} Convex stacking of the feature models is the best feature-only model ($+0.85\%$, $+0.86\%$, $+1.12\%$ at rest, 8\,h and 48\,h), $+0.3$ points over STRING ridge. A graph neural network without literature beats the mean but not ridge on ESM~C ($p>0.7$), and adding it to the stack changes skill by at most 0.01 points.
 
-\subsection{Joint training learns little that transfers}
-\label{sec:joint}
-\textbf{Alone, joint models match T-cell-only models} (Table~\ref{tab:joint}, Figure~\ref{fig:joint}a). The
-joint STRING model has a slightly higher knockdown-specific correlation than STRING ridge on T cells alone
-(0.089 against 0.086), including on shared
-(0.160 against 0.152)
-and rewired knockdowns (0.109 against
-0.104), but a lower skill ($+0.40\%$, $+0.21\%$, $+0.47\%$ against
-$+0.53\%$, $+0.55\%$, $+0.83\%$), and the joint ESM~C model is no better than ESM~C ridge.
+\textbf{More prior knowledge.} Reactome and KEGG membership is the second-best single feature ($+0.37\%$ to $+0.60\%$), GO is moderate and a language-model gene embedding is weak. Added to the gated K562 model they change skill by at most 0.05 points ($p\geq0.29$), also on held-out donors. Rewiring-aware gate inputs do not change skill either.
 
-\textbf{Little is shared.} When tuned, the STRING model always chooses the cheapest cell-type-specific parts
-($s=2$), and its T-cell-specific part is larger than its shared part in every state (norms
-0.68 to 0.75 against 0.41 to 0.47;
-Figure~\ref{fig:joint}c). The map from gene features to effects is mostly different in the two cell types, in
-line with the low noise-corrected K562 similarity of Section~\ref{sec:k562}.
+\textbf{Joint training on K562 and T cells.} A model with shared and cell-type-specific parts puts most weight on the specific parts, so the map from gene features to effects differs between the two cell types. Added to the gated model it changes skill by at most 0.01 points.
 
-\textbf{No gain for the best models.} Added to the gated model, the joint models change skill by
-at most 0.01 points ($+1.38\%$, $+1.42\%$, $+1.74\%$ against $+1.37\%$, $+1.42\%$, $+1.74\%$). On held-out donors the gated model gives $+0.83\%$, $+1.01\%$, $+1.31\%$ with the joint models and $+0.82\%$, $+1.00\%$, $+1.31\%$ without.
-Added to the plain stack they give a small but consistent gain (+0.01 to +0.02 points,
-$p<0.002$ in cross-validation), which stays far below the gated model. For transfer from K562, a gene's own measured
-K562 effect is far more useful than rules learned across all K562 knockdowns.
+\textbf{Fine-tuning and the training objective.} Fine-tuning the top blocks of ESM~C lowers skill from $+0.99\%$ (frozen) to $+0.75\%$, and training all layers of scGPT from $+0.46\%$ to $+0.28\%$; about 3,600 noisy training knockdowns are too few. Training the K562 gated model on per-knockdown skill weights raises mean skill from $+1.51\%$ to $+1.75\%$, also on held-out donors, but the gain comes from weak knockdowns at a cost on strong ones.
 
-\begin{figure}[!htbp]
-\centering
-\includegraphics[width=\linewidth]{fig_joint.png}
-\caption{\textbf{Joint K562 and T cell training.} (a) Knockdown-specific $r$ of the joint STRING model and of STRING ridge
-trained on T cells only, by noise-corrected category. (b) Skill of the best models with and without the joint models
-(bars: cross-validation; dots: held-out donors). (c) Size of the shared, T-cell-specific and K562-specific parts of
-the joint STRING model fitted on all knockdowns.}
-\label{fig:joint}
-\end{figure}
-
-\begin{table}[!htbp]
-\centering
-\caption{\textbf{Joint K562 and T cell training.} Same folds and base predictions for every row. $r_\mathrm{resid}$ and
-discrimination: mean over states; donor-held-out: mean skill over states.}
-\label{tab:joint}
-\scriptsize
-\input{tables/joint.tex}
-\end{table}
-
-\subsection{Fine-tuning does not help, and the training objective is a trade-off}
-\label{sec:ft}
-\textbf{Fine-tuned encoders are worse than frozen ones} (Table~\ref{tab:ft}). With the skill loss, a head on the
-frozen ESM~C encoder reaches $+0.99\%$ mean skill on genes never screened in T cells; fine-tuning its top 12 blocks
-lowers this to $+0.75\%$, worse in 13 of the 15 fold-state comparisons and level in the other two. scGPT behaves
-the same: $+0.46\%$ with the transformer frozen and $+0.28\%$ with all 12 layers trained. About 3,600 training
-knockdowns with noisy effects are too few to adapt hundreds of millions of weights, and the extra freedom
-overfits. Both fine-tuned models stay far below the K562 gated model ($+1.51\%$).
-
-\textbf{The training objective matters more than the encoder.} The frozen ESM~C head beats ridge on the same
-embedding ($+0.34\%$) mainly because of the loss. With the penalty chosen by inner cross-validation on the skill score, plain
-ridge gives $+0.42\%$ on ESM~C; refitting it with the per-knockdown weights raises single features to about the
-level of the neural heads: ESM~C to $+0.98\%$, STRING from $+0.66\%$ to $+1.18\%$, the K562 effect from $+0.95\%$ to $+1.24\%$ and scGPT from
-$+0.21\%$ to $+0.69\%$ (mean over states, same folds).
-
-\textbf{For the full model it is a trade-off} (Table~\ref{tab:skillw}). Training every part of the K562 gated
-model on the skill weights raises mean skill from $+1.51\%$ to $+1.71\%$, and the tempered (square-root) weights to
-$+1.75\%$, better at 8\,h and 48\,h in all five folds ($+0.37$ and $+0.36$ points, $p<10^{-6}$) and level at rest.
-The knockdown-specific correlation also rises (0.127 to 0.141). The gain holds on held-out donors: with the full weights, $+0.97\%$, $+1.49\%$ and $+1.80\%$ against
-$+0.82\%$, $+1.00\%$ and $+1.31\%$, so it is not shared donor noise. But the gain comes from weak knockdowns: for those
-changing fewer than 30 genes, which have no donor-level data, skill rises from $+0.32\%$ to $+1.35\%$, while for
-knockdowns changing at least 1,000 genes it falls from $+4.73\%$ to $+3.22\%$, and the top-20 MSE gets worse.
-Weighting every knockdown equally moves the model's effort from strong, reproducible effects to weak ones. We keep
-the unweighted model as the main model, because it is best on strong knockdowns, on the knockdowns where the
-ceiling can be measured and on every metric of the literature, and it is the reference for
-Sections~\ref{sec:know} and~\ref{sec:joint}; which objective is preferable depends on whether weak or strong
-effects matter more in an application.
-
-\begin{table}[!htbp]
-\centering
-\caption{\textbf{Fine-tuning pretrained encoders.} MSE skill (\%) for genes never screened in T cells, five gene
-folds. Ridge: ridge regression on the frozen embedding (Table~\ref{tab:main}). Frozen + head: encoder frozen, head
-trained with the skill loss. Fine-tuned: top 12 of 36 ESM~C blocks or all 12 scGPT layers trained with the same
-loss.}
-\label{tab:ft}
-\scriptsize
-\begin{tabular}{llrrrr}
-\toprule
-Encoder & Training & Rest & 8\,h & 48\,h & Mean \\
-\midrule
-ESM~C 600M & Ridge & $+0.37$ & $+0.21$ & $+0.43$ & $+0.34$ \\
- & Frozen + head & $+0.61$ & $+1.06$ & $+1.30$ & $\mathbf{+0.99}$ \\
- & Fine-tuned & $+0.30$ & $+0.85$ & $+1.10$ & $+0.75$ \\
-\addlinespace
-scGPT & Ridge & $+0.28$ & $+0.19$ & $+0.16$ & $+0.21$ \\
- & Frozen + head & $+0.18$ & $+0.59$ & $+0.61$ & $\mathbf{+0.46}$ \\
- & Fine-tuned & $+0.11$ & $+0.29$ & $+0.44$ & $+0.28$ \\
-\bottomrule
-\end{tabular}
-
-\vspace{1.2em}
-\caption{\textbf{Skill-weighted training of the K562 gated model.} Five gene folds, same folds and features for
-every column. Skill (\%) by state and mean; by knockdown strength (number of genes changed); and two metrics of
-the literature (mean over states). Pearson $\Delta$: higher is better; MSE top 20: lower is better (mean of
-training knockdowns: 2.48).}
-\label{tab:skillw}
-\scriptsize
-\begin{tabular}{lrrr}
-\toprule
- & Unweighted (main) & Skill weights & Square-root weights \\
-\midrule
-Rest & $\mathbf{+1.37}$ & $+1.32$ & $+1.36$ \\
-8\,h & $+1.42$ & $+1.78$ & $\mathbf{+1.79}$ \\
-48\,h & $+1.74$ & $+2.02$ & $\mathbf{+2.09}$ \\
-Mean & $+1.51$ & $+1.71$ & $\mathbf{+1.75}$ \\
-\addlinespace
-$<30$ genes changed & $+0.32$ & $\mathbf{+1.74}$ & $+1.35$ \\
-$\geq30$ genes changed & $\mathbf{+2.04}$ & $+1.70$ & $+1.94$ \\
-$\geq1{,}000$ genes changed & $\mathbf{+4.73}$ & $+2.34$ & $+3.22$ \\
-\addlinespace
-Pearson $\Delta$ & $\mathbf{0.257}$ & 0.254 & 0.256 \\
-MSE top 20 & $\mathbf{2.43}$ & 2.48 & 2.46 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\FloatBarrier
-\section{Discussion and next steps}
-\textbf{Summary.} On a new genome-scale T cell screen that none of the models saw during training, a
-gene's measured effect in one activation state is by far the best predictor of its effect in another. The gated
-cross-state model reaches $+7.6\%$ skill on average, about 39\% of what a perfect model would reach on the same noisy
-targets and five times what gene features and K562 give, and it beats a plain ridge map in every task and donor
-split. Most of the latest gain came from training on every pairing of donor halves, not from the gate. Measured with the same donors for input and answer, the same model would seem to reach $+27.7\%$. This
-fourfold inflation is a general warning for evaluating transfer between conditions measured in the same samples.
-For genes never screened in T cells, prior knowledge about the knocked-down gene helps, but modestly.
-Among single features, a STRING network embedding is the most useful, mostly because of
-literature-derived evidence; ESM~C protein embeddings are the best literature-free feature; scGPT
-embeddings help only at rest; and State's cell-line predictions transfer weakly. Combining
-complementary features in a calibrated multi-condition stack is the most effective improvement:
-it beats every single feature set, also on held-out donors, and its literature-free version matches
-literature-based STRING. More complex models (a multi-task MLP and a graph neural network that
-propagates measured effects) do not beat regularized linear models, consistent with the 2025 finding
-that simple baselines are hard to beat~\cite{ahlmanneltze2025linear}. Noise limits accuracy, but the
-noise ceiling shows that even the best model captures only about a fifth of the reproducible
-knockdown-specific signal, so substantial room remains. A gene's measured effect in another
-activation state predicts its effect far better than any gene feature: for state transfer, measurements beat
-embeddings. Effects are largely shared across activation states, and the minority
-that change are concentrated in oxidative phosphorylation and actin remodelling. Effects are much
-less shared with K562: T cell receptor signalling has no counterpart there, and T-cell-unique
-knockdowns are enriched for MAPK and cytokine signalling. Yet the measured K562 effect is the best
-single feature: adding it to the stack gives the best model ($+1.14\%$ to $+1.50\%$ skill, 28\% of the
-reproducible signal), the gain holds on held-out donors, and the literature-free version beats the previous
-literature-based stack. Essential-gene screens in three more lines add little, and the Jurkat T cell line is no
-closer to primary T cells than K562. Letting the model decide per knockdown how far to trust K562 improves
-further ($+1.37\%$ to $+1.74\%$, also on held-out donors). The improvement is in getting the size of effects
-right; the knockdown-specific pattern, and so the share of the noise ceiling, does not improve. The gate
-recognizes when K562 has a strong, reproducible effect, but it cannot yet tell whether that effect is wired
-the same way in T cells. More prior knowledge (pathway and language-model features) and inputs describing
-the target's T cell context did not help, so predicting this rewiring is the clearest open problem the
-benchmark exposes. Joint training on K562 and T cells did not solve it either, because the map from
-gene features to effects is mostly cell-type specific; a gene's own measurement in a related context is far more
-useful than shared rules. Predicting rewiring likely needs measurements in contexts closer to primary T cells. Fine-tuning scGPT and ESM~C on this screen did worse than keeping them frozen; what helped was training on the
-same per-knockdown loss we evaluate, which lifts every single feature but, in the full model, trades skill on strong
-knockdowns for skill on weak ones.
-
-\textbf{Limitations.} (i) Donor-level estimates exist only for knockdowns changing $\geq$30 genes,
-and each half uses two donors, so half-data ceilings are noisy for weak knockdowns. (ii) The STRING
-result depends on literature knowledge and so favours well-studied genes. (iii) State could only be
-tested in the cell-line transfer setting its released models support; re-fitting it on this screen
-needs the single-cell data (about 140\,GB per donor and condition) and GPU resources we did not have.
-(iv) The graph neural network was tuned only lightly on one fold to avoid over-fitting the
-evaluation; other architectures may do better. (v) Pathway enrichment uses testable knockdowns as
-background, which favours strongly expressed, essential genes. (vi) The K562 comparison uses pseudobulk effects without per-gene statistics, and reliabilities
-for genes outside the essential screen are imputed from effect strength; the other lines have no replicate,
-so their similarity to T cells is not noise-corrected, and they were screened at different depths.
-(vii) The gate was designed before seeing its results, but its inputs were chosen by us; the gene-side inputs
-and noise weights turned out to add nothing, and other gate inputs (for example pathway membership) may
-separate shared from rewired effects better. (viii) The cross-state results use per-donor-pair estimates, so they cover only knockdowns changing
-$\geq$30 genes (522 to 701 per task) and are scored against half-donor targets. Their skill against noise-free
-four-donor targets cannot be measured, because no third independent group of donors exists. (ix) The joint model is linear and shares one feature map;
-its tuning chose the edge of the grid (the cheapest cell-type-specific parts for STRING, the strongest penalty for
-ESM~C), and a deep model trained on many screens may behave differently. (x) Fine-tuning was limited by a single shared GPU: we tried a small sweep for scGPT and one setting for ESM~C and did not fine-tune
-State or train on the single-cell data, so larger budgets may change the picture.
-
-\textbf{Future work.} Screen designs that measure many genes in one state and a subset in others, leaving
-the rest to cross-state transfer; non-linear cross-state experts that use the single-cell data; screens in contexts closer to primary T cells (for example other primary immune
-cells), which our results suggest would transfer better than any cell line; non-linear joint models trained on
-many screens at once~\cite{miladinovic2025lpm}, which our linear version only approximates; genome-wide screens in more cell types, since
-the genome-wide K562 screen was far more useful than essential-gene screens; re-fitting State on this screen to compare on unseen
-genes; and features that capture the knockdown-specific signal the noise ceiling shows is reproducible
-but not yet predicted.
+\textbf{Other cell lines.} On the 1,344 knockdowns measured in K562, RPE1, Jurkat and HepG2, the T cell line Jurkat is not closer to primary T cells than K562 (paired median difference $-0.016$, $p<10^{-4}$). Ridge on the genome-wide K562 effect gives $+2.6\%$ to $+3.5\%$ skill on these knockdowns, while each essential-gene line gives at most $+1.6\%$.
 
 \section*{Code and data availability}
 {\sloppy All code is at \url{https://github.com/ahatesham02/tcell-knockdown-prediction} (package \texttt{tcellpert}, numbered scripts

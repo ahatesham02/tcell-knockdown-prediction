@@ -19,7 +19,7 @@ in another). It is scored in a noise-free cross-half design: source and target c
 | Gene features + K562 | +1.5% |
 | Source PCA (ridge on source effect) | +6.2% |
 | Expert A (per-gene carry-over, all donor pairings) | +7.4% |
-| **Gated cross-state model** | **+7.6%** (about 39% of a perfect model's 19.4%) |
+| **Gated cross-state model** | **+7.6%** (noise ceiling 19.4%) |
 | Same model, same donors for input and answer | +27.7% (inflated by shared noise) |
 
 Reproduce the main results:
@@ -182,7 +182,7 @@ Project/
 | 31 | `31_knowledge_report.py` | single-feature check, 2 x 2 comparison from `28_gated_transfer.py --know [--donor]` (`knowledge_*`, `fig_knowledge.png`) |
 | 32 | `32_joint_report.py` | joint K562 + T cell training from `28_gated_transfer.py --joint [--donor]`: by-category check, shared vs specific parts (`joint_*`, `fig_joint.png`) |
 | 33 | `33_literature_metrics.py` | GEARS / scGPT / Ahlmann-Eltze metrics for the never-screened models (`literature_metrics_*`) |
-| 34 | `34_skill_ceiling.py` | skill of a perfect model from independent donor pairs (`skill_ceiling_by_strength.csv`) |
+| 34 | `34_skill_ceiling.py` | skill ceiling set by measurement noise, from independent donor pairs (`skill_ceiling_by_strength.csv`) |
 | 35 | `35_cross_state.py` (`--crosshalf`) | cross-state transfer: source PCA, expert A, stack, gated model (`cross_state_*`) |
 | 36 | `36_cross_state_report.py` | `paper/tables/cross_state.tex`, `fig_cross_state.png` |
 | 37 | `37_finetune_scgpt.py` | fine-tuned scGPT vs frozen encoder + head (GPU; `slurm/ft_scgpt.sbatch`) |

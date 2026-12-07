@@ -527,14 +527,11 @@ CS = pd.read_csv(T / "cross_state_main.csv", index_col=[0, 1])
 cs = CS.mean()
 cs_one = CS[~CS.index.get_level_values(0).str.contains(r"\+")].mean()
 cs_two = CS[CS.index.get_level_values(0).str.contains(r"\+")].mean()
-share_cs = 100 * float((CS.gated / CS.ceiling).mean())
 SC = pd.read_csv(T / "skill_ceiling_by_strength.csv").set_index("strength")
-share_unseen = 100 * SC.loc["All", "Gated (donor subset)"] / SC.loc["All", "Ceiling mean"]
 CST = pd.read_csv(T / "cross_state_tests.csv")
 cst_x = CST[CST.vs == "xstate"]
 by_tgt = CS.groupby(level=1).mean().reindex(CONDS)
-print("cross-state", cs[["features", "src", "xstate", "gated", "ceiling", "cv_gated"]].round(2).to_dict(),
-      "share", round(share_cs), "unseen share", round(share_unseen, 1))
+print("cross-state", cs[["features", "src", "xstate", "gated", "ceiling", "cv_gated"]].round(2).to_dict())
 LIGHT, PALE = RGBColor(0xF2, 0xF4, 0xF7), RGBColor(0xFB, 0xEE, 0xEE)
 GRAYB = RGBColor(0xA6, 0xAE, 0xB8)
 GREEN = RGBColor(0x2E, 0x7D, 0x32)

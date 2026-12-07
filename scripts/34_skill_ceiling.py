@@ -1,7 +1,7 @@
-"""MSE-skill ceiling of a perfect model, and achieved skill by knockdown strength.
+"""MSE-skill ceiling set by measurement noise, and achieved skill by knockdown strength.
 
-A perfect model predicts the noise-free effect s of each knockdown. Against the four-donor target
-y = s + e its MSE is var(e), so its skill against the mean baseline m is 1 - var(e) / mean((y - m)^2).
+The ceiling is the skill of the noise-free effect s of each knockdown. Against the four-donor target
+y = s + e its MSE is var(e), so the skill against the mean baseline m is 1 - var(e) / mean((y - m)^2).
 var(e) is estimated per knockdown from independent donor halves A and B: if y ~ (yA + yB) / 2, then
 var(e) ~ mean((yA - yB)^2) / 4 (averaged over the three ways of splitting the four donors). This is an
 approximation (the four-donor DESeq2 fit is not exactly the mean of the halves), and it is available only

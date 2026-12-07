@@ -5,7 +5,7 @@ Uses only the replicate agreement reported in the DE summary table:
   donor_correlation_all_mean  mean r between disjoint donor pairs (fallback when no guide r)
 
 Split-half r is turned into the reliability of the full (pooled) estimate with the
-Spearman-Brown formula rho = 2r / (1 + r). A perfect predictor of the true effect would
+Spearman-Brown formula rho = 2r / (1 + r). The noise-free effect itself would
 correlate with the measured effect at most sqrt(rho): the noise ceiling.
 Caveat: the replicate r is computed by the authors on z-scores over all 10,282 measured
 genes, not on our log fold changes over the 2,000 readout genes, so the ceiling is approximate.

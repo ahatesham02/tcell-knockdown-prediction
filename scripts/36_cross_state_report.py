@@ -68,26 +68,26 @@ single = main.iloc[[0, 1, 3, 4, 6, 7]]
 two = main.iloc[[2, 5, 8]]
 for nm, part in [("single", single), ("two", two), ("all", main)]:
     print(nm, part[["features", "src", "xstate_1pair", "xstate", "stack", "gated", "ceiling", "cv_gated"]].mean().round(2).to_dict(),
-          "share of ceiling %.0f%%" % (100 * (part.gated / part.ceiling).mean()))
+          )
 
 # LaTeX table
 cols = [("string", "STRING"), ("features", "Feat.\\,+\\,K562"), ("src", "Source PCA"), ("xstate", "Expert A"),
         ("stack", "Stack"), ("gated", "Gated")]
-lines = [r"\begin{tabular}{lr" + "r" * len(cols) + "rrr}", r"\toprule",
+lines = [r"\begin{tabular}{lr" + "r" * len(cols) + "rr}", r"\toprule",
          r"& & \multicolumn{" + str(len(cols)) + r"}{c}{Skill, source and target from different donors (\%)} & "
-         r"Perfect & Share & Same donors \\",
-         r"Task & $n$ & " + " & ".join(c[1] for c in cols) + r" & model & of perfect & (inflated) \\", r"\midrule"]
+         r"Noise & Same donors \\",
+         r"Task & $n$ & " + " & ".join(c[1] for c in cols) + r" & ceiling & (inflated) \\", r"\midrule"]
 for i, ((src, tgt), r) in enumerate(main.iterrows()):
     if i in (3, 6):
         lines.append(r"\addlinespace")
     best = max(r[c] for c, _ in cols)
     cells = [(rf"\textbf{{{r[c]:+.1f}}}" if r[c] == best else f"{r[c]:+.1f}") for c, _ in cols]
     lines.append(f"{task_name(src, tgt)} & {int(r.n):,} & " + " & ".join(cells) +
-                 f" & {r.ceiling:.1f} & {100 * r.gated / r.ceiling:.0f}\\% & {r.cv_gated:+.1f} \\\\")
+                 f" & {r.ceiling:.1f} & {r.cv_gated:+.1f} \\\\")
 lines.append(r"\midrule")
 m = main.mean()
 lines.append(r"Mean & & " + " & ".join(f"{m[c]:+.1f}" for c, _ in cols) +
-             f" & {m.ceiling:.1f} & {100 * (main.gated / main.ceiling).mean():.0f}\\% & {m.cv_gated:+.1f} \\\\")
+             f" & {m.ceiling:.1f} & {m.cv_gated:+.1f} \\\\")
 lines += [r"\bottomrule", r"\end{tabular}"]
 (ROOT / "paper" / "tables" / "cross_state.tex").write_text("\n".join(lines) + "\n")
 
@@ -95,7 +95,7 @@ lines += [r"\bottomrule", r"\end{tabular}"]
 plt.rcParams.update({"font.family": "serif", "font.serif": ["Times New Roman", "Times", "DejaVu Serif"], "font.size": 10})
 fig, ax = plt.subplots(1, 2, figsize=(10, 3.6), gridspec_kw={"width_ratios": [1, 1.35]})
 names = [("string", "STRING"), ("features", "Features\n+ K562"), ("src", "Source\nPCA"),
-         ("xstate", "Expert A\n(cross-state)"), ("gated", "Gated\n(ours)"), ("ceiling", "Perfect\nmodel")]
+         ("xstate", "Expert A\n(cross-state)"), ("gated", "Gated\n(ours)"), ("ceiling", "Noise\nceiling")]
 vals = [main[c].mean() for c, _ in names]
 cols_ = ["#A6AEB8", "#A6AEB8", "#5B7A99", "#1F3A5F", "#C0504D", "#FFFFFF"]
 b = ax[0].bar(range(len(names)), vals, color=cols_, edgecolor=["none"] * 5 + ["#1F3A5F"], hatch=[None] * 5 + ["//"])
@@ -108,7 +108,7 @@ ax[0].spines[["top", "right"]].set_visible(False)
 x = np.arange(len(main))
 ax[1].bar(x - 0.2, main.cv_gated, 0.4, color="#E5C4C3", label="Same donors (inflated by shared noise)")
 ax[1].bar(x + 0.2, main.gated, 0.4, color="#C0504D", label="Different donors (honest)")
-ax[1].scatter(x + 0.2, main.ceiling, marker="_", s=200, color="#1F3A5F", zorder=3, label="Perfect model, different donors")
+ax[1].scatter(x + 0.2, main.ceiling, marker="_", s=200, color="#1F3A5F", zorder=3, label="Noise ceiling, different donors")
 ax[1].set_xticks(x, [task_name(s, t).replace(r" $\rightarrow$ ", "→") for s, t in main.index], rotation=35,
                  ha="right", fontsize=8)
 ax[1].set_ylabel("Gated model skill (%)")

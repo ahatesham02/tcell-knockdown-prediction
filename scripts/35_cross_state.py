@@ -27,7 +27,7 @@ and part of the apparent skill is that shared noise.
     prediction shares measurement noise with its target. Training uses the training genes of all six
     directions (input and output always from disjoint pairs; see run_task_aug), with expert A strengthened
     (300 source PCs, penalty chosen over genes, rank-100 projection). --noaug keeps the earlier one-direction
-    training. Also writes the skill a perfect model would reach against pair-b targets.
+    training. Also writes the noise ceiling (skill of the noise-free effect) against pair-b targets.
 --donor: train on pair a (source and target), score test genes against pair b.
 
 usage: 35_cross_state.py [--crosshalf | --donor]
@@ -377,7 +377,7 @@ for target, sources in TASKS:
         tp = tpos[sel]
         mk = np.ones_like(YT[directions[0][1]], bool)
         mk[np.where(tp >= 0)[0], tp[tp >= 0]] = False
-        for a, b in directions:   # perfect-model skill against pair-b targets: noise var of one half
+        for a, b in directions:   # noise ceiling against pair-b targets: noise var of one half
             noise = ((YT[a] - YT[b]) ** 2 * mk).sum(1) / mk.sum(1) / 2
             base = ((YT[b] - YT[b].mean(0)) ** 2 * mk).sum(1) / mk.sum(1)
             ceil_rows.append(pd.DataFrame({"target": target, "source": "+".join(sources), "split": f"{a}->{b}",
@@ -400,7 +400,7 @@ for target, sources in TASKS:
             Yev = H[teh].loc[kd].to_numpy()[:, readout]
             Ytr = Yev if args.crosshalf else H[trh].loc[kd].to_numpy()[:, readout]
             Xs = [H[trh].loc[si[sel]].to_numpy() for si in src_idx]
-            if args.crosshalf:   # perfect-model skill against pair-b targets: noise var of one half
+            if args.crosshalf:   # noise ceiling against pair-b targets: noise var of one half
                 Ya = H[trh].loc[kd].to_numpy()[:, readout]
                 tp = tpos[sel]
                 mk = np.ones_like(Yev, bool)
@@ -431,7 +431,7 @@ if args.nometa or args.only:
 if ceil_rows:
     cz = pd.concat(ceil_rows, ignore_index=True)
     cz.to_csv(METRICS / "cross_state_crosshalf_ceiling.csv.gz", index=False)
-    print("perfect-model skill vs pair-b targets (mean %):",
+    print("noise ceiling vs pair-b targets (mean %):",
           (100 * cz.groupby(["source", "target"]).ceiling.mean()).round(1).to_dict())
 per.to_csv(METRICS / f"cross_state{tag}_per_knockdown.csv.gz", index=False)
 cols = ["skill_mse", "pearson_all", "pearson_resid", "pearson_delta_top20", "mse_top20"]

@@ -43,11 +43,9 @@
 
 \title[Knockdown effects across T cell activation states]{Predicting gene knockdown effects in primary human T cells across activation states}
 
-\author[1,$\ast$]{Ahatesham Bhuiyan}
+\author[1]{Ahatesham Bhuiyan}
 
 \address[1]{\orgdiv{Department of Computer Science}, \orgname{University of Central Florida}, \orgaddress{\state{Orlando, FL}, \country{USA}}}
-
-\corresp[$\ast$]{Corresponding author. CAP 6545 Machine Learning for Biomedical Data.}
 
 \abstract{Predicting the transcriptional effect of a gene knockdown could reduce the number of CRISPR screens needed in primary
 cells, which are hard to obtain. We study this on a genome-scale CRISPRi Perturb-seq screen of primary human CD4$^+$
@@ -56,7 +54,7 @@ model we test. The main task is cross-state transfer: predicting a knockdown's e
 measured effect in another. We propose a gated model that mixes a per-gene carry-over regression with a stack of
 gene-feature models through a learned per-knockdown gate. Because all states come from the same four donors, ordinary
 cross-validation rewards copying shared noise and reports 28\% MSE skill over the mean baseline. With input and answer
-taken from disjoint donors, the same model reaches 7.6\%, about 39\% of what a perfect model could reach. On six metrics
+taken from disjoint donors, the same model reaches 7.6\%, while measurement noise in the targets limits any prediction to about 19\%. On six metrics
 it improves on ridge regression on the source effect and is about five times better than gene features plus the K562
 effect, but most of the gain comes from training on all donor pairings rather than from the gate. A gene-level case
 study shows that transfer helps most for T cell signalling genes and fails when activation rewires the effect. For genes
@@ -93,7 +91,7 @@ pretrained model used here was trained, so no model has seen it.
 measured source effect with gene-feature models, weighted per knockdown by a gate learned from out-of-fold predictions.
 (2)~We show that ordinary cross-validation overstates transfer between conditions measured in the same donors by about
 four times, and we give an evaluation without shared donor measurements in which input and answer come from disjoint donors, together with the
-skill a perfect model could reach. (3)~We compare the model with five baselines on six metrics and with a gene-level case
+highest skill that the measurement noise allows. (3)~We compare the model with five baselines on six metrics and with a gene-level case
 study that explains when transfer works and when it fails. (4)~For genes never screened in T cells we benchmark
 pretrained protein and single-cell models, a protein network and cell-line measurements without using the test gene's T-cell effect as a model input, and report
 which extensions did not help.
@@ -125,8 +123,8 @@ at rest and after activation is 0.60. Between T cells and K562 it is only 0.29 t
 \centering
 \caption{Cross-state transfer without shared donor measurements. MSE skill (\%) with source effects from one donor pair and target
 effects (training and test) from the other; mean over five gene folds and six donor splits; $n$, knockdowns. Feat.\,+\,K562,
-expert B; source PCA, ridge on 100 source principal components; stack, convex stack of experts A and B. Perfect model,
-skill of the noise-free effect against the half-donor target. Same donors, the gated model scored with four-donor
+expert B; source PCA, ridge on 100 source principal components; stack, convex stack of experts A and B. Noise ceiling, skill of the
+noise-free effect against the half-donor target, the limit set by measurement noise. Same donors, the gated model scored with four-donor
 estimates for both input and answer, which shares noise between them and is shown only to measure the inflation.}
 \label{tab:xs}
 \scriptsize
@@ -136,8 +134,8 @@ estimates for both input and answer, which shares noise between them and is show
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.78\textwidth]{fig_cross_state.png}
-\caption{Cross-state transfer. (a) Skill without shared noise, mean over the nine tasks, with the skill of a perfect
-model. (b) The gated model scored with the same donors for input and answer (light) and with disjoint donors (dark).}
+\caption{Cross-state transfer. (a) Skill without shared noise, mean over the nine tasks, with the noise ceiling, the
+limit set by measurement noise. (b) The gated model scored with the same donors for input and answer (light) and with disjoint donors (dark).}
 \label{fig:xs}
 \end{figure*}
 
@@ -167,8 +165,8 @@ as independent-replicate evidence.
 All three states were measured in the same four donors. The source and target estimates of a test gene therefore share
 donor and guide noise, and a model that copies the source effect is rewarded for reproducing that noise. We reduce this
 with a \emph{cross-half} design. For each ordered split of the donors into pairs $(a,b)$, every source effect, in
-training and test, comes from pair $a$ and every target effect from pair $b$. As an upper bound we estimate the skill of
-a perfect model, one that knows the true effect, against the noisy pair-$b$ target:
+training and test, comes from pair $a$ and every target effect from pair $b$. As an upper bound we estimate the noise
+ceiling, the skill of the noise-free effect itself against the noisy pair-$b$ target:
 $1-\mathrm{var}(e_b)/\overline{(y_b-m)^2}$, where $m$ is the training mean and the noise variance $\mathrm{var}(e_b)$
 is estimated per knockdown as $\overline{(y_a-y_b)^2}/2$ from the two donor pairs. The target remains a noisy two-donor
 estimate, and the ceiling assumes comparable, independent measurement errors in the two pairs.
@@ -201,7 +199,7 @@ weaker, but a noisy source measurement cannot mislead it.
 A gate of 1 trusts expert A fully and a gate of 0 uses the features. The inputs $\mathbf z_i$ are the size and number of
 changed genes of the source effect, the sizes of both expert predictions and their cosine agreement, all computed from
 donor pair $a$ and the features, never from the target. The parameters are fitted by least squares on inner out-of-fold
-predictions of the training genes. Fitting on out-of-fold predictions matters, because in-sample expert A looks perfect.
+predictions of the training genes. Fitting on out-of-fold predictions matters, because in-sample expert A fits the training data almost exactly.
 
 \subsection{Genes never screened in T cells}
 Without any T cell measurement of the gene, we stack ridge models on all gene features. The \emph{K562 gated model} then
@@ -235,19 +233,19 @@ features plus the K562 effect reach only $+1.5\%$ MSE skill on average over the 
 source effect (source PCA) reaches $+6.2\%$, expert A $+7.4\%$ and the gated model $+7.6\%$ (range $+6.1\%$ to $+9.9\%$).
 The gated model has higher mean skill than source PCA in every task and every donor split. Two source states
 help more than one ($+9.1\%$ against $+6.8\%$), and 8\,h$\rightarrow$48\,h is the easiest single transfer. Predicting the
-resting state is hardest, which fits the smaller perfect-model skill at rest: resting effects are weaker relative to their
+resting state is hardest, which fits the lower noise ceiling at rest: resting effects are weaker relative to their
 noise.
 
 \subsection{How to read a skill of 7.6\%}
 A skill of 7.6\% looks small next to the accuracies of 90\% or more that are common in classification, but the two are not
 comparable. MSE skill is the share of the error of the mean baseline that a model removes, and the mean baseline is
-already strong because knockdowns share a common response. More importantly, the target itself is noisy. Even a
-perfect model that knew the true effect would reach only 13.7\% to 22.9\% skill against a half-donor target (mean
-19.4\%), because the rest of the error is measurement noise that no model can predict. Against this ceiling the gated
-model captures 32\% to 48\% of what is reachable (mean 39\%).
+already strong because knockdowns share a common response. More importantly, the target itself is noisy. Even the
+noise-free effect itself would reach only 13.7\% to 22.9\% skill against a half-donor target (mean 19.4\%), because
+the rest of the error is measurement noise that cannot be predicted. This noise ceiling is a property of the data, not
+of any model, and a skill of 7.6\% should be read against it rather than against 100\%.
 
 The design matters as much as the model. Scored with the same donors for input and answer, the same model seems to
-reach $+21\%$ to $+35\%$ skill (mean $+27.7\%$), which would be about 80\% of the four-donor ceiling of 34.5\%. Most of
+reach $+21\%$ to $+35\%$ skill (mean $+27.7\%$), which would come close to the four-donor ceiling of 34.5\%. Most of
 that is noise shared between input and answer. A number of this size would therefore be a warning sign rather than a
 result, and any evaluation of transfer between conditions measured in the same donors or samples needs to separate them.
 
@@ -309,7 +307,7 @@ gated model is the strongest main model in this setting ($+1.37\%$ to $+1.74\%$)
 fold and on held-out donors ($+1.05\%$ on average). The pathway and language-model extension reaches $+1.77\%$ at 48\,h (Table~\ref{tab:never}), a small gain over the main model. Its gate learns to trust K562 when
 the K562 effect is strong and reproducible and the gene is essential. It separates effects that are shared with K562 from
 rewired ones only weakly (AUC 0.61), so it recognizes reliable K562 measurements, not whether they are wired the same way
-in T cells. The best model here captures about 6\% of a perfect model's skill, against 39\% for cross-state transfer.
+in T cells. The best model here stays below 2\% skill, far below the 7.6\% of cross-state transfer.
 
 \section{Comparison with alternative approaches}
 
@@ -381,7 +379,7 @@ scGPT, fine-tuned & $+0.11$ & $+0.29$ & $+0.44$ & -- \\
 \section{Discussion and conclusion}
 This study asked how far a knockdown's effect in primary T cells can be predicted, first from a measurement in another
 activation state and then from prior knowledge alone. Three findings stand out. A measurement of the same knockdown in a
-related state carries most of the predictable signal, about 39\% of what is reachable, while gene representations and
+related state carries most of the predictable signal (7.6\% skill against a noise ceiling of 19.4\%), while gene representations and
 K562 reach far less. The way transfer is evaluated changes the answer by a factor of four, so the shared donors of
 multi-condition screens have to be kept apart. And the case study shows what the measurement buys: it matters most for
 T cell signalling genes whose role cannot be read from sequence, networks or a cell line, and it fails for knockdowns
