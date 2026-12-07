@@ -38,3 +38,23 @@ slides/*
 !slides/final_presentation_Ahatesham.pdf
 !slides/make_final_presentation.py
 paper/oup-authoring-template/
+
+# Duplicates of paper/ outputs and files not used by the final report (kept locally)
+results/figures/
+results/tables/*.tex
+paper/figures/baselines.png
+paper/figures/fig_celllines.png
+paper/figures/fig_final.png
+paper/figures/fig_joint.png
+paper/figures/fig_knowledge.png
+paper/figures/fig_reliability.png
+paper/figures/fig_state.png
+paper/figures/fig_transfer.png
+paper/figures/fig_case_genes.pdf
+paper/figures/fig_cross_state.pdf
+paper/tables/celllines.tex
+paper/tables/final_models.tex
+paper/tables/main_table_strong.tex
+paper/tables/state_jurkat.tex
+paper/tables/string_ablation.tex
+scripts/_smoke24.py
