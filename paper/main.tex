@@ -53,18 +53,16 @@
 
 \noindent{\bfseries ABSTRACT}\\[2pt]
 {\bfseries
-Predicting the transcriptional effect of a gene knockdown could reduce the number of CRISPR screens needed in primary
-cells, which are hard to obtain. We study this on a genome-scale CRISPRi Perturb-seq screen of primary human CD4$^+$
-T cells at rest and after 8\,h and 48\,h of activation (4,903 knockdowns of 2,656 genes), released after every pretrained
-model we test. The main task is cross-state transfer: predicting a knockdown's effect in one activation state from its
-measured effect in another. We propose a gated model that mixes a per-gene carry-over regression with a stack of
-gene-feature models through a learned per-knockdown gate. Because all states come from the same four donors, ordinary
-cross-validation rewards copying shared noise and reports 28\% MSE skill over the mean baseline. With input and answer
-taken from disjoint donors, the same model reaches 7.6\%, while measurement noise in the targets limits any prediction to about 19\%. On six metrics
-it improves on ridge regression on the source effect and is about five times better than gene features plus the K562
-effect, but most of the gain comes from training on all donor pairings rather than from the gate. A gene-level case
-study shows that transfer helps most for T cell signalling genes and fails when activation rewires the effect. For genes
-never screened in T cells, skill stays below 2\%.\par}
+Predicting the transcriptional effect of a gene knockdown could guide CRISPR
+screens in primary human cells, which are costly and limited by donor material, and help find drug targets. Existing
+models, from GEARS to scGPT, were developed mostly on cancer cell lines, rarely beat simple baselines, and are
+often evaluated in ways that reward noise shared between inputs and targets. Using a CRISPRi Perturb-seq
+screen of primary human CD4$^+$ T cells in three activation states (4,903 knockdowns), we study cross-state transfer:
+predicting a knockdown's effect in one state from its measured effect in another. We propose a gated model that
+combines a per-gene carry-over of the measured effect with a prediction from prior gene knowledge. Scored with input
+and answer from disjoint donors, it reaches 7.6\% MSE skill over the mean baseline against a noise ceiling
+of 19.4\%, whereas ordinary cross-validation reports 28\%. Transfer helps most for T cell signalling genes and fails
+where activation rewires the effect; for genes never screened in T cells, skill stays below 2\%.\par}
 \vspace{4pt}
 \noindent\rule{\textwidth}{0.4pt}
 \vspace{10pt}
