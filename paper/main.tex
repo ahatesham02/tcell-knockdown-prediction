@@ -174,32 +174,11 @@ limit set by measurement noise. (b) The gated model scored with the same donors 
 \end{figure*}
 
 \section{Materials and methods}
-\subsection{Task, evaluation and metrics}
+\subsection{Problem formulation}
 A model predicts the 2,000-gene effect of a knockdown from the identity of its target gene and, in the cross-state task,
-from the measured effect of the same knockdown in one or two other states. We use five-fold cross-validation split by
-target gene, so a test gene is unseen in every state. For every test knockdown the column of the target gene itself is
-removed, because its own drop is trivial. We report six metrics, averaged over knockdowns within a fold and then over
-folds. The main metric is MSE skill, $1-\mathrm{MSE}/\mathrm{MSE}_{\mathrm{mean}}$, where $\mathrm{MSE}_{\mathrm{mean}}$ is the error of
-predicting the mean effect of the training knockdowns. Zero means no better than the average knockdown,
-and unlike correlation alone the metric penalizes predictions of the wrong size. The residual correlation is the Pearson
-$r$ between prediction and truth after subtracting the training mean from both; the mean baseline scores 0, so it
-measures knockdown-specific signal only. The other four follow published work: Pearson $r$ of the predicted and measured change over all readout genes
-(Pearson $\Delta$) and over the 20 genes with the largest measured change, as in GEARS and scGPT; the MSE on those 20
-genes (the GEARS headline metric); and the fraction of those 20 genes whose direction, up or down, is predicted
-correctly.
-
-Differences between models are tested with paired Wilcoxon signed-rank tests on per-knockdown values. Because the same
-genes recur across donor splits and transfer tasks, these tests are descriptive and their $p$-values should not be read
-as independent-replicate evidence.
-
-All three states were measured in the same four donors. The source and target estimates of a test gene therefore share
-donor and guide noise, and a model that copies the source effect is rewarded for reproducing that noise. We reduce this
-with a \emph{cross-half} design. For each ordered split of the donors into pairs $(a,b)$, every source effect, in
-training and test, comes from pair $a$ and every target effect from pair $b$. As an upper bound we estimate the noise
-ceiling, the skill of the noise-free effect itself against the noisy pair-$b$ target:
-$1-\mathrm{var}(e_b)/\overline{(y_b-m)^2}$, where $m$ is the training mean and the noise variance $\mathrm{var}(e_b)$
-is estimated per knockdown as $\overline{(y_a-y_b)^2}/2$ from the two donor pairs. The target remains a noisy two-donor
-estimate, and the ceiling assumes comparable, independent measurement errors in the two pairs.
+from the measured effect of the same knockdown in one or two other states. All models predict the deviation from the
+mean effect of the training knockdowns. For every test knockdown the column of the target gene itself is removed,
+because its own drop is trivial.
 
 \subsection{Gene feature models}
 Each kind of prior knowledge describes a gene from a different angle. The K562 effect is a direct measurement of the same
@@ -227,7 +206,8 @@ Expert A, the carry-over expert, works as follows. For every readout gene $j$ a 
 the same gene's source deviation, $\hat y_{ij}=\sum_s b_{sj}(x_{s,ij}-\bar x_{s,j})$, with one coefficient per source state
 and readout gene. The coefficient says how strongly that gene's response carries over between states. A ridge map from
 300 principal components of the source effect is then fitted to what is left, and its output is projected onto the 100
-leading principal components of the training targets. In the cross-half design each training gene has a source and target
+leading principal components of the training targets. In the cross-half evaluation, where source and target effects come from different donor pairs
+(described below), each training gene has a source and target
 estimate from all six donor pairings, and expert A is trained on all of them at once. This gives six times more rows and
 averages out the noise of any single pairing. Test genes never enter training.
 
@@ -240,6 +220,30 @@ A gate of 1 trusts expert A fully and a gate of 0 uses the features. The inputs 
 changed genes of the source effect, the sizes of both expert predictions and their cosine agreement, all computed from
 donor pair $a$ and the features, never from the target. The parameters are fitted by least squares on inner out-of-fold
 predictions of the training genes. Fitting on out-of-fold predictions matters, because in-sample expert A fits the training data almost exactly.
+
+\subsection{Evaluation design and metrics}
+We use five-fold cross-validation split by target gene, so a test gene is unseen in every state. All three states were measured in the same four donors. The source and target estimates of a test gene therefore share
+donor and guide noise, and a model that copies the source effect is rewarded for reproducing that noise. We reduce this
+with a \emph{cross-half} design. For each ordered split of the donors into pairs $(a,b)$, every source effect, in
+training and test, comes from pair $a$ and every target effect from pair $b$. As an upper bound we estimate the noise
+ceiling, the skill of the noise-free effect itself against the noisy pair-$b$ target:
+$1-\mathrm{var}(e_b)/\overline{(y_b-m)^2}$, where $m$ is the training mean and the noise variance $\mathrm{var}(e_b)$
+is estimated per knockdown as $\overline{(y_a-y_b)^2}/2$ from the two donor pairs. The target remains a noisy two-donor
+estimate, and the ceiling assumes comparable, independent measurement errors in the two pairs.
+
+We report six metrics, averaged over knockdowns within a fold and then over
+folds. The main metric is MSE skill, $1-\mathrm{MSE}/\mathrm{MSE}_{\mathrm{mean}}$, where $\mathrm{MSE}_{\mathrm{mean}}$ is the error of
+predicting the mean effect of the training knockdowns. Zero means no better than the average knockdown,
+and unlike correlation alone the metric penalizes predictions of the wrong size. The residual correlation is the Pearson
+$r$ between prediction and truth after subtracting the training mean from both; the mean baseline scores 0, so it
+measures knockdown-specific signal only. The other four follow published work: Pearson $r$ of the predicted and measured change over all readout genes
+(Pearson $\Delta$) and over the 20 genes with the largest measured change, as in GEARS and scGPT; the MSE on those 20
+genes (the GEARS headline metric); and the fraction of those 20 genes whose direction, up or down, is predicted
+correctly.
+
+Differences between models are tested with paired Wilcoxon signed-rank tests on per-knockdown values. Because the same
+genes recur across donor splits and transfer tasks, these tests are descriptive and their $p$-values should not be read
+as independent-replicate evidence.
 
 \subsection{Genes never screened in T cells and case study}
 Without any T cell measurement of the gene, we stack ridge models on all gene features. The \emph{K562 gated model} then
