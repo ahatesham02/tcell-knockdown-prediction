@@ -30,7 +30,6 @@ while the project developed. Numbers here come from earlier stages of the work. 
 | 20 | `20_improved_models.py` (`--gnn`, `--extra k562 --tag _k562`) | calibrated multi-condition stack, multi-task MLP, GNN; optional extra base models |
 | 21 | `21_cache_donor_halves.py` | `processed/donor_halves.npz`: per-donor-pair log fold changes, read from S3 by range requests |
 | 22 | `22_donor_stack.py` (`--extra k562 --tag _k562`) | stack trained on 2 donors, tested on the other 2 |
-| 23 | `23_final_figures.py` | `fig_final.png`, `final_models.tex`, noise-ceiling fractions |
 | 24 | `24_celltype_specificity.py` | T cells vs K562: similarity, T-cell-unique knockdowns, K562 effect as a feature (`features/k562.npz`, `results/tables/celltype_*`, `fig_celltype.png`; needs `raw/replogle2022/`) |
 | 25 | `25_pseudobulk_celllines.py` | `raw/nadig2025/{jurkat,hepg2}_pseudobulk.npz`, streamed from GEO |
 | 26 | `26_celllines_models.py` | 4 cell lines (K562, RPE1, Jurkat, HepG2): similarity, ridge models, discrimination / DE-overlap metrics, donor-held-out check (`celllines_*`, `fig_celllines.png`) |
