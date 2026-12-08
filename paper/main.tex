@@ -149,7 +149,7 @@ of a knockdown's effect at rest and after activation is 0.60, while between T ce
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.72\textwidth]{data_overview.png}
+\includegraphics[width=0.8\textwidth]{data_overview.png}
 \caption{Data overview. (a) Number of genes changed per kept knockdown. (b) Pearson correlation of the same knockdown's
 effect between two conditions. (c) Correlation of each knockdown with the mean of all other knockdowns in the same
 condition, the common response that makes the mean baseline strong.}
@@ -169,7 +169,7 @@ expert A.}
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.7\textwidth]{fig_cross_state.png}
+\includegraphics[width=0.78\textwidth]{fig_cross_state.png}
 \caption{Cross-state transfer. (a) Skill without shared noise, mean over the nine tasks, with the noise ceiling, the
 limit set by measurement noise. (b) The gated model scored with the same donors for input and answer (light) and with disjoint donors (dark).}
 \label{fig:xs}
@@ -284,7 +284,7 @@ the \emph{reproducibility} $r$ between its 48\,h effects in pairs $a$ and $b$.
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.78\textwidth]{fig_case_genes.png}
+\includegraphics[width=0.9\textwidth]{fig_case_genes.png}
 \caption{Case study, rest$\rightarrow$48\,h. Top, measured effect of four knockdowns at rest (donor pair $a$) against
 48\,h (pair $b$) over their 200 largest changes; $r$, carry-over correlation; titles give the skill of the cross-state
 gated model and of the K562 gated model, which uses no T cell data. Bottom, skill of both models for four groups of
@@ -324,7 +324,7 @@ test knockdowns on which the gated model is better or worse than source PCA; tie
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.72\textwidth]{fig_gated.png}
+\includegraphics[width=0.95\textwidth]{fig_gated.png}
 \caption{K562 gated model for genes never screened in T cells. (a) MSE skill in cross-validation (bars) and on held-out
 donors (dots). (b) Mean gate per test knockdown (weight on the K562 expert) by noise-corrected category: effect shared
 with K562, rewired, or no effect in K562; the gate uses no T cell data of the knockdown. (c) Gate coefficients for
@@ -395,7 +395,7 @@ more than any learned gene representation we tried.
 Held-out, trained on one donor pair and scored on the other (mean over states). $^\dagger$Uses literature-derived STRING
 evidence. Bottom, extensions; fine-tuned encoders are compared with a head on the frozen encoder. --, not run.}
 \label{tab:never}
-\scriptsize
+\footnotesize
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{lrrrr}
 \toprule
