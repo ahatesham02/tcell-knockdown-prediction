@@ -335,24 +335,29 @@ change 30 to 300 genes, 72\% of those that change 300 to 1,000 and 84\% of those
 $+8.0\%$ and $+14.0\%$ against $+1.3\%$, $+3.6\%$ and $+5.3\%$). The advantage therefore grows with effect strength, and
 for weak knockdowns it is often lost in noise. Figure~\ref{fig:case} shows four groups of genes.
 
-The first group are strong regulators. SAGA and Mediator subunits (SUPT20H, TADA1, SGF29, MED12) change 2,000
-to 4,900 genes, and their rest and 48\,h effects agree (carry-over $r=0.48$ to $0.62$). Cross-state transfer reaches
+The first group are general transcription regulators: SUPT20H, TADA1 and SGF29 are subunits of SAGA, a coactivator
+complex that acetylates histones to open chromatin, and MED12 is a subunit of Mediator, which relays signals from
+transcription factors to RNA polymerase II. Their knockdowns change 2,000 to 4,900 genes, and their rest and 48\,h effects agree (carry-over $r=0.48$ to $0.62$). Cross-state transfer reaches
 $+40\%$ to $+55\%$ skill, against $+5\%$ to $+25\%$ without T cell data. K562 already gives the general pattern of these
-general transcription regulators, and the T cell measurement gives the T cell version of it.
+regulators, and the T cell measurement gives the T cell version of it.
 
-The second group are T cell signalling genes. For AHR, PRKAR1A, SIK3 and TRAF3 the model without T cell
+The second group are signalling genes with known roles in T cells: AHR (aryl hydrocarbon receptor, a
+ligand-activated transcription factor), PRKAR1A (a regulatory subunit of protein kinase A), SIK3 (salt-inducible
+kinase 3) and TRAF3 (an adaptor in TNF-receptor signalling). For these genes the model without T cell
 data stays at the mean ($-1\%$ to $+1\%$), while cross-state transfer reaches $+25\%$ to $+29\%$. AHR, for example,
 has a documented role in human regulatory T-cell differentiation~\cite{gandhi2010ahr}, a context that its protein sequence, its network neighbours and its
 effect in a leukaemia line do not directly encode. These genes are the clearest case for measuring in T cells.
 
-In the third group, mitochondrial genes (ATP5PO, LRPPRC, MIPEP, TFAM) do the same
-job in every cell, so the K562 measurement already predicts them well ($+16\%$ to $+21\%$). The T cell measurement adds
+The third group are mitochondrial genes: ATP5PO (a subunit of ATP synthase), LRPPRC (which stabilizes mitochondrial
+mRNAs), MIPEP (which processes imported mitochondrial proteins) and TFAM (which drives mitochondrial DNA
+transcription). They do the same job in every cell, so the K562 measurement already predicts them well ($+16\%$ to $+21\%$). The T cell measurement adds
 only a few points ($+24\%$ to $+28\%$).
 
-The fourth group shows where transfer fails. For RAC2, MCAT, COPRS and SFXN1 the rest effect does not
+The fourth group shows where transfer fails. It contains RAC2 (a Rho GTPase of blood cells that controls the actin cytoskeleton), MCAT (an enzyme of mitochondrial
+fatty acid synthesis), COPRS (a cofactor of the arginine methyltransferase PRMT5) and SFXN1 (a mitochondrial serine
+transporter). For these genes the rest effect does not
 predict the 48\,h effect (carry-over $r\approx0$), and cross-state transfer is worse than the mean ($-8\%$ to $-32\%$). For
-RAC2 the 48\,h effect replicates across donors ($r=0.23$), so this is a real change in the role of a Rho GTPase used during
-T cell activation. For MCAT and COPRS even the 48\,h effect barely replicates ($r\approx0.1$), so the target is mostly
+RAC2 the 48\,h effect replicates across donors ($r=0.23$), so this is a real change in its role during T cell activation. For MCAT and COPRS even the 48\,h effect barely replicates ($r\approx0.1$), so the target is mostly
 noise. The model without T cell data does better here ($+14\%$ for RAC2, $+16\%$ for MCAT). The gate does not catch these
 cases: their gate weights are 0.88 to 0.98, against 0.93 on average, because the gate never sees the target state. This
 explains why the gate adds so little over expert A.
