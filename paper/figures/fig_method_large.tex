@@ -1,0 +1,68 @@
+% Larger methodology figure (full text width): (a) evaluation design, (b) gated cross-state model.
+\begin{tikzpicture}[
+  font=\sffamily\footnotesize, >={Stealth[length=2.2mm]},
+  box/.style={draw=#1, line width=0.7pt, rounded corners=2pt, align=flush center, inner sep=3.5pt, fill=#1!7},
+  box/.default=navy,
+  small/.style={font=\sffamily\scriptsize},
+  lbl/.style={font=\sffamily\bfseries\normalsize, anchor=north west},
+  arr/.style={->, line width=0.7pt, draw=black!70}]
+
+% ---------------- panel (a): evaluation design ----------------
+\node[lbl] at (-0.35,4.75) {a};
+\node[font=\sffamily\bfseries, anchor=west] at (0.05,4.5) {Evaluation design};
+
+\node[box=gray, text width=4.2cm] (donors) at (2.35,3.35)
+  {\textbf{Four donors}, each measured at\\rest, 8\,h and 48\,h};
+\node[box=navy, text width=1.9cm] (pa) at (1.2,1.95) {\textbf{Pair $a$}\\donors 1, 2};
+\node[box=red, text width=1.9cm] (pb) at (3.5,1.95) {\textbf{Pair $b$}\\donors 3, 4};
+\draw[arr] (donors.south) ++(-0.6,0) -- (pa.north);
+\draw[arr] (donors.south) ++(0.6,0) -- (pb.north);
+
+\node[box=navy, text width=1.9cm] (srcA) at (1.2,0.45) {Source effect\\(e.g.\ rest)\\= model input};
+\node[box=red, text width=1.9cm] (tgtB) at (3.5,0.45) {Target effect\\(e.g.\ 48\,h)\\= answer};
+\draw[arr] (pa) -- (srcA);
+\draw[arr] (pb) -- (tgtB);
+
+\node[small, text width=4.4cm, align=center] at (2.35,-0.95)
+  {Input and answer never share donors,\\so copying noise earns no skill.\\All six pair splits, five gene folds.};
+
+% divider
+\draw[black!25, line width=0.6pt] (5.05,4.8) -- (5.05,-1.7);
+
+% ---------------- panel (b): gated cross-state model ----------------
+\node[lbl] at (5.25,4.75) {b};
+\node[font=\sffamily\bfseries, anchor=west] at (5.65,4.5) {Gated cross-state model};
+
+% inputs
+\node[box=navy, text width=2.9cm] (x) at (7.15,3.15)
+  {\textbf{Measured effect of gene X}\\in the source state (pair $a$)};
+\node[box=gray, text width=2.9cm] (k) at (7.15,-0.25)
+  {\textbf{Prior knowledge of gene X}\\K562 effect, STRING,\\ESM~C, scGPT\\(no T cell data of X)};
+
+% experts
+\node[box=navy, text width=3.9cm] (A) at (11.0,3.25)
+  {\textbf{Expert A: carry-over}\\one coefficient per gene,\\then ridge on source PCs,\\trained on all donor pairings};
+\node[box=gray, text width=3.9cm] (B) at (11.0,-0.3)
+  {\textbf{Expert B: gene features}\\ridge on each feature set,\\combined by a convex stack};
+
+% gate
+\node[box=red, text width=3.9cm] (G) at (11.0,1.45)
+  {\textbf{Gate} $g=\sigma(\mathbf a^\top\mathbf z+c)$\\$\mathbf z$: source strength, expert\\sizes, expert agreement};
+
+% output
+\node[box=red, text width=3.0cm] (out) at (15.6,1.45)
+  {\textbf{Prediction}\\$\hat y = B + g\,(A-B)$\\effect of gene X in the\\target state};
+\node[box=gray, text width=3.0cm, small] (score) at (15.6,-0.45)
+  {Scored against the pair-$b$\\target: MSE skill over\\the mean baseline};
+
+\draw[arr] (x) -- (A);
+\draw[arr] (k) -- (B);
+\draw[arr, dashed] (x.east) to[out=-25,in=180] (G.west);
+\draw[arr, dashed] (k.east) to[out=25,in=180] (G.west);
+\draw[arr] (A.east) to[out=0,in=150] (out.west);
+\draw[arr] (B.east) to[out=0,in=-150] (out.west);
+\draw[arr, draw=red!80!black] (G) -- (out);
+\draw[arr] (out) -- (score);
+
+\node[small] at (11.0,-1.45) {$g\approx 1$: trust the measurement; $g\approx 0$: fall back on prior knowledge};
+\end{tikzpicture}

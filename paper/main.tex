@@ -149,25 +149,27 @@ of a knockdown's effect at rest and after activation is 0.60, while between T ce
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.8\textwidth]{data_overview.png}
+\includegraphics[width=0.72\textwidth]{data_overview.png}
 \caption{Data overview. (a) Number of genes changed per kept knockdown. (b) Pearson correlation of the same knockdown's
 effect between two conditions. (c) Correlation of each knockdown with the mean of all other knockdowns in the same
 condition, the common response that makes the mean baseline strong.}
 \label{fig:data}
 \end{figure*}
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
-\resizebox{\columnwidth}{!}{\input{figures/fig_method.tex}}
-\caption{Gated cross-state model. Expert A carries the measured effect of gene X over to the target state, gene by gene;
-expert B predicts the effect from prior knowledge alone; a gate decides, for each knockdown, how much to trust expert A.
-Inputs and targets come from disjoint donor pairs.}
+\resizebox{\textwidth}{!}{\input{figures/fig_method_large.tex}}
+\caption{Method overview. (a) Evaluation design: the four donors are split into two pairs; the source effect given to
+the model comes from one pair and the target effect it is scored against from the other, so shared donor noise cannot
+be copied. (b) Gated cross-state model: expert A carries the measured effect of gene X over to the target state, gene
+by gene; expert B predicts the effect from prior knowledge alone; a gate decides, for each knockdown, how much to trust
+expert A.}
 \label{fig:method}
-\end{figure}
+\end{figure*}
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.78\textwidth]{fig_cross_state.png}
+\includegraphics[width=0.7\textwidth]{fig_cross_state.png}
 \caption{Cross-state transfer. (a) Skill without shared noise, mean over the nine tasks, with the noise ceiling, the
 limit set by measurement noise. (b) The gated model scored with the same donors for input and answer (light) and with disjoint donors (dark).}
 \label{fig:xs}
@@ -280,11 +282,9 @@ model, which uses no T cell data of the gene. For each gene we also compute, ove
 over the six splits, the \emph{carry-over} $r$ between its rest effect in pair $a$ and its 48\,h effect in pair $b$, and
 the \emph{reproducibility} $r$ between its 48\,h effects in pairs $a$ and $b$.
 
-
-
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.86\textwidth]{fig_case_genes.png}
+\includegraphics[width=0.78\textwidth]{fig_case_genes.png}
 \caption{Case study, rest$\rightarrow$48\,h. Top, measured effect of four knockdowns at rest (donor pair $a$) against
 48\,h (pair $b$) over their 200 largest changes; $r$, carry-over correlation; titles give the skill of the cross-state
 gated model and of the K562 gated model, which uses no T cell data. Bottom, skill of both models for four groups of
@@ -295,32 +295,21 @@ genes.}
 \section{Results}
 \subsection{Cross-state transfer}
 Table~\ref{tab:xs} and Figure~\ref{fig:xs} give the main result. With source and target from disjoint donors, gene
-features plus the K562 effect reach only $+1.5\%$ MSE skill on average over the nine tasks. A linear map from the measured
-source effect (source PCA) reaches $+6.2\%$, expert A $+7.4\%$ and the gated model $+7.6\%$ (range $+6.1\%$ to $+9.9\%$).
-The gated model has higher mean skill than source PCA in every task and every donor split. Two source states
-help more than one ($+9.1\%$ against $+6.8\%$), and 8\,h$\rightarrow$48\,h is the easiest single transfer. Predicting the
-resting state is hardest, which fits the lower noise ceiling at rest: resting effects are weaker relative to their
-noise.
+features plus the K562 effect reach $+1.5\%$ MSE skill on average over the nine tasks, source PCA $+6.2\%$, expert A
+$+7.4\%$ and the gated model $+7.6\%$ (range $+6.1\%$ to $+9.9\%$), with higher mean skill than source PCA in every task
+and donor split. Two source states help more than one ($+9.1\%$ against $+6.8\%$), and predicting the resting state is
+hardest, matching its lower noise ceiling.
 
-A skill of 7.6\% looks small next to the accuracies of 90\% or more that are common in classification, but the two are not
-comparable. MSE skill is the share of the error of the mean baseline that a model removes, and the mean baseline is
-already strong because knockdowns share a common response. More importantly, the target itself is noisy. Even the
-noise-free effect itself would reach only 13.7\% to 22.9\% skill against a half-donor target (mean 19.4\%), because
-the rest of the error is measurement noise that cannot be predicted. This noise ceiling is a property of the data, not
-of any model, and a skill of 7.6\% should be read against it rather than against 100\%.
+This skill should be read against the noise ceiling, not against 100\%. MSE skill is the share of the mean baseline's
+error that a model removes, and much of that error is measurement noise: even the noise-free effect would reach only
+13.7\% to 22.9\% skill against a half-donor target (mean 19.4\%). Scored with the same donors for input and answer, the
+same model seems to reach $+27.7\%$ on average, close to the four-donor ceiling of 34.5\%. Most of that is shared noise,
+so any evaluation of transfer between conditions measured in the same donors must keep them apart.
 
-The design matters as much as the model. Scored with the same donors for input and answer, the same model seems to
-reach $+21\%$ to $+35\%$ skill (mean $+27.7\%$), which would come close to the four-donor ceiling of 34.5\%. Most of
-that is noise shared between input and answer. A number of this size would therefore be a warning sign rather than a
-result, and any evaluation of transfer between conditions measured in the same donors or samples needs to separate them.
-
-Most of the improvement over source PCA comes from training expert A on all six donor pairings. Trained on a single
-pairing, expert A gives $+6.1\%$; trained on all six it gives $+7.4\%$, higher in every task by 0.7 to 2.1 points. The gate
-adds little on top: it beats expert A in seven of nine tasks by 0.14 to 0.24 points, ties in the two tasks
-that predict the resting state, and a plain convex stack of the two experts does as well. With the noisier single-pairing
-expert A, the gate added 0.4 to 1.0 points, mostly by correcting the size of its predictions. The gate is thus useful
-when expert A is unreliable and close to redundant once expert A is well trained.
-
+Most of the gain over source PCA comes from training expert A on all six donor pairings ($+7.4\%$ against $+6.1\%$
+for a single pairing, higher in every task). The gate adds 0.14 to 0.24 points in seven of nine tasks and ties in the
+other two; with the noisier single-pairing expert A it added 0.4 to 1.0 points. It is useful when expert A is
+unreliable and close to redundant once expert A is well trained.
 
 \begin{table*}[t]
 \centering
@@ -335,7 +324,7 @@ test knockdowns on which the gated model is better or worse than source PCA; tie
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.8\textwidth]{fig_gated.png}
+\includegraphics[width=0.72\textwidth]{fig_gated.png}
 \caption{K562 gated model for genes never screened in T cells. (a) MSE skill in cross-validation (bars) and on held-out
 donors (dots). (b) Mean gate per test knockdown (weight on the K562 expert) by noise-corrected category: effect shared
 with K562, rewired, or no effect in K562; the gate uses no T cell data of the knockdown. (c) Gate coefficients for
@@ -344,84 +333,61 @@ standardized inputs, mean over states and folds.}
 \end{figure*}
 
 \subsection{Which genes benefit from the measurement}
-On the rest$\rightarrow$48\,h task, cross-state transfer beats the model without T cell data for 63\% of knockdowns that
-change 30 to 300 genes, 72\% of those that change 300 to 1,000 and 84\% of those that change more (mean skill $+3.5\%$,
-$+8.0\%$ and $+14.0\%$ against $+1.3\%$, $+3.6\%$ and $+5.3\%$). The advantage therefore grows with effect strength, and
-for weak knockdowns it is often lost in noise. Figure~\ref{fig:case} shows four groups of genes.
+On the rest$\rightarrow$48\,h task, cross-state transfer beats the model without T cell data for 63\%, 72\% and 84\% of
+knockdowns that change 30 to 300, 300 to 1,000 and more genes, so its advantage grows with effect strength.
+Figure~\ref{fig:case} shows four groups of genes.
 
 The first group are general transcription regulators: SUPT20H, TADA1 and SGF29 are subunits of SAGA, a coactivator
-complex that acetylates histones to open chromatin, and MED12 is a subunit of Mediator, which relays signals from
-transcription factors to RNA polymerase II. Their knockdowns change 2,000 to 4,900 genes, and their rest and 48\,h effects agree (carry-over $r=0.48$ to $0.62$). Cross-state transfer reaches
-$+40\%$ to $+55\%$ skill, against $+5\%$ to $+25\%$ without T cell data. K562 already gives the general pattern of these
-regulators, and the T cell measurement gives the T cell version of it.
+complex that acetylates histones, and MED12 is a subunit of Mediator, which relays signals from transcription factors to
+RNA polymerase II. Their effects carry over between states (carry-over $r=0.48$ to $0.62$), and transfer reaches $+40\%$
+to $+55\%$ skill against $+5\%$ to $+25\%$ without T cell data.
 
-The second group are signalling genes with known roles in T cells: AHR (aryl hydrocarbon receptor, a
-ligand-activated transcription factor), PRKAR1A (a regulatory subunit of protein kinase A), SIK3 (salt-inducible
-kinase 3) and TRAF3 (an adaptor in TNF-receptor signalling). For these genes the model without T cell
-data stays at the mean ($-1\%$ to $+1\%$), while cross-state transfer reaches $+25\%$ to $+29\%$. AHR, for example,
-has a documented role in human regulatory T-cell differentiation~\cite{gandhi2010ahr}, a context that its protein sequence, its network neighbours and its
-effect in a leukaemia line do not directly encode. These genes are the clearest case for measuring in T cells.
+The second group are signalling genes with known roles in T cells: AHR (aryl hydrocarbon receptor, a ligand-activated
+transcription factor), PRKAR1A (a regulatory subunit of protein kinase A), SIK3 (salt-inducible kinase 3) and TRAF3 (an
+adaptor in TNF-receptor signalling). Without T cell data the model stays at the mean, while transfer reaches $+25\%$ to
+$+29\%$. AHR, for example, shapes human regulatory T-cell differentiation~\cite{gandhi2010ahr}, a role that neither its
+sequence, its network neighbours nor its effect in a leukaemia line encodes.
 
-The third group are mitochondrial genes: ATP5PO (a subunit of ATP synthase), LRPPRC (which stabilizes mitochondrial
-mRNAs), MIPEP (which processes imported mitochondrial proteins) and TFAM (which drives mitochondrial DNA
-transcription). They do the same job in every cell, so the K562 measurement already predicts them well ($+16\%$ to $+21\%$). The T cell measurement adds
-only a few points ($+24\%$ to $+28\%$).
+The third group are mitochondrial genes: ATP5PO (a subunit of ATP synthase), LRPPRC, MIPEP and TFAM (which stabilize
+mitochondrial mRNAs, process imported mitochondrial proteins and drive mitochondrial DNA transcription). They work the
+same way in every cell, so K562 already predicts them well ($+16\%$ to $+21\%$) and the T cell measurement adds only a
+few points.
 
-The fourth group shows where transfer fails. It contains RAC2 (a Rho GTPase of blood cells that controls the actin cytoskeleton), MCAT (an enzyme of mitochondrial
-fatty acid synthesis), COPRS (a cofactor of the arginine methyltransferase PRMT5) and SFXN1 (a mitochondrial serine
-transporter). For these genes the rest effect does not
-predict the 48\,h effect (carry-over $r\approx0$), and cross-state transfer is worse than the mean ($-8\%$ to $-32\%$). For
-RAC2 the 48\,h effect replicates across donors ($r=0.23$), so this is a real change in its role during T cell activation. For MCAT and COPRS even the 48\,h effect barely replicates ($r\approx0.1$), so the target is mostly
-noise. The model without T cell data does better here ($+14\%$ for RAC2, $+16\%$ for MCAT). The gate does not catch these
-cases: their gate weights are 0.88 to 0.98, against 0.93 on average, because the gate never sees the target state. This
-explains why the gate adds so little over expert A.
+Transfer fails for the fourth group: RAC2 (a Rho GTPase of blood cells that controls the actin cytoskeleton), MCAT (an
+enzyme of mitochondrial fatty acid synthesis), COPRS (a cofactor of the methyltransferase PRMT5) and SFXN1 (a
+mitochondrial serine transporter). Their rest effect does not predict the 48\,h effect (carry-over $r\approx0$), and
+transfer is worse than the mean ($-8\%$ to $-32\%$). For RAC2 the 48\,h effect replicates across donors, so its role
+changes with activation; for MCAT and COPRS the 48\,h target is mostly noise. The gate does not catch these cases (gate
+0.88 to 0.98) because it never sees the target state, which explains why it adds so little over expert A.
 
 \subsection{Genes never screened in T cells}
-Without any T cell measurement the mean baseline is hard to beat (Table~\ref{tab:never}). The best single feature is
-STRING ($+0.53\%$ to $+0.83\%$), followed by ESM~C, the best feature that does not use the literature. Rebuilding STRING
-without text mining and curated databases removes most of its advantage, so its lead partly reflects how well a gene has
-been studied. Stacking complementary features helps ($+0.85\%$ to $+1.12\%$), and adding the measured K562 effect helps
-more ($+1.14\%$ to $+1.50\%$), even though the same knockdown correlates between T cells and K562 at a noise-corrected median of only 0.29 to 0.33. The K562
-gated model is the strongest main model in this setting ($+1.37\%$ to $+1.74\%$), exceeding the stack with K562 in every state and
-fold and on held-out donors ($+1.05\%$ on average; Figure~\ref{fig:gated}a). The pathway and language-model extension reaches $+1.77\%$ at 48\,h (Table~\ref{tab:never}), a small gain over the main model. Its gate learns to trust K562 when
-the K562 effect is strong and reproducible and the gene is essential (Figure~\ref{fig:gated}c). Without seeing any T cell
-data of the test knockdown, the median gate is 0.82 to 0.87 for knockdowns whose effect is shared with K562, 0.76 to 0.79
-for rewired ones and 0.17 to 0.20 for those with no effect in K562 (Figure~\ref{fig:gated}b). The last group is easy to
-spot from the K562 statistics alone; the fair test is shared against rewired, where both have a reproducible K562 effect,
-and there the gate separates the groups only weakly (AUC 0.61). It therefore recognizes reliable K562 measurements, not
-whether they are wired the same way in T cells. The best model here stays below 2\% skill, far below the 7.6\% of cross-state transfer.
-
+Without any T cell measurement the mean baseline is hard to beat (Table~\ref{tab:never}). STRING is the best single
+feature ($+0.53\%$ to $+0.83\%$), but most of its lead disappears without text mining and curated databases, so it
+partly reflects how well a gene is studied; ESM~C is the best literature-free feature. Stacking features gives
+$+0.85\%$ to $+1.12\%$, adding the K562 effect $+1.14\%$ to $+1.50\%$, and the K562 gated model $+1.37\%$ to $+1.74\%$,
+better than the stack with K562 in every state and fold and on held-out donors (Figure~\ref{fig:gated}a). Its gate
+trusts K562 when the K562 effect is strong and reproducible and the gene is essential (Figure~\ref{fig:gated}c). The
+median gate is 0.82 to 0.87 for knockdowns whose effect is shared with K562, 0.76 to 0.79 for rewired ones and 0.17 to
+0.20 for those with no effect in K562 (Figure~\ref{fig:gated}b), so the gate recognizes reliable K562 measurements but
+separates shared from rewired only weakly (AUC 0.61). The best model stays below 2\% skill.
 
 \section{Comparison with alternative approaches}
 
-Table~\ref{tab:metrics} compares five approaches on six metrics. The order is the same on every metric: the mean of
-training knockdowns, then gene features plus K562, then source PCA, and finally expert A and the gated model, which are
-almost level. Using the
-measured source effect raises the residual correlation from 0.12 to 0.27, Pearson $\Delta$ on the 20 most changed genes
-from 0.37 to 0.45, and the direction of those 20 genes is predicted correctly 75\% of the time against 67\% for the mean
-baseline. The agreement across metrics matters more than any single number, since a model can look better on one metric
-by changing the scale of its predictions.
+Table~\ref{tab:metrics} compares five approaches on six metrics, and the order is the same on every metric: the mean,
+gene features plus K562, source PCA, then expert A and the gated model, which are almost level. The measured source
+effect raises the residual correlation from 0.12 to 0.27 and Pearson $\Delta$ on the 20 most changed genes from 0.37 to
+0.45, and predicts the direction of those genes correctly 75\% of the time against 67\% for the mean. The gated model is
+better than source PCA on about two thirds of knockdowns, not on all, and expert A alone is nearly as good on every
+metric, so this simpler model would give almost the same result.
 
-The comparison also shows the limits of the improvement. The gated model is better than source PCA on about two thirds
-of knockdowns, not on all of them, and on the 20 most changed genes the split is closer (58 to 42). Expert A alone
-matches the gated model on residual $r$, Pearson $\Delta$ top 20 and direction accuracy, is 0.13 points lower in MSE
-skill and is slightly better on MSE top 20 (3.277 against 3.287). A simpler model, expert
-A trained on all donor pairings, would therefore give almost the same result.
-
-In the never-screened setting we compared the approaches proposed in the literature (Table~\ref{tab:never}). As in the
-2025 benchmark~\cite{ahlmanneltze2025linear}, linear PCA does not beat the mean, and ridge on scGPT embeddings adds little
-($+0.16\%$ to $+0.28\%$). A graph neural network on literature-free features beats the mean but not ridge on ESM~C.
-Fine-tuning made both pretrained encoders worse than a head on the frozen encoder (ESM~C $+0.75\%$ against $+0.99\%$,
-scGPT $+0.28\%$ against $+0.46\%$ on average), consistent with limited training data for adapting hundreds
-of millions of weights. Zero-shot predictions of State for Jurkat cells, a T cell line, correlate with our measured effects
-at $r=0.07$ to $0.13$, below the mean baseline ($r=0.24$ to $0.26$). Adding pathway and language-model features, inputs
-describing the T cell context of the target, or joint training on K562 and T cells changed the gated model by at most
-0.05 points.
-
-On the published metrics the K562 gated model also exceeds the comparison baselines in every state,
-but the margins are small: Pearson $\Delta$ at 48\,h is 0.315 against 0.297 for the mean baseline and 0.296 for linear PCA.
-Across both settings, a real measurement of the gene, in another T cell state or even in a cancer cell line, was worth more
-than any learned gene representation we tried.
+In the never-screened setting (Table~\ref{tab:never}), linear PCA does not beat the mean, as in the 2025
+benchmark~\cite{ahlmanneltze2025linear}, and ridge on scGPT embeddings adds little. A graph neural network beats the mean
+but not ridge on ESM~C. Fine-tuning made both encoders worse than a head on the frozen encoder (ESM~C $+0.75\%$ against
+$+0.99\%$, scGPT $+0.28\%$ against $+0.46\%$), likely because the data are too few to adapt hundreds of millions of
+weights. Zero-shot State predictions for Jurkat cells correlate with our effects at $r=0.07$ to $0.13$, below the mean
+baseline ($0.24$ to $0.26$). Pathway and language-model features, T cell context inputs and joint K562 and T cell
+training changed the gated model by at most 0.05 points. Across both settings, a real measurement of the gene was worth
+more than any learned gene representation we tried.
 
 \begin{table}[t]
 \centering
@@ -457,6 +423,7 @@ scGPT, fine-tuned & $+0.11$ & $+0.29$ & $+0.44$ & -- \\
 \end{tabular}
 \end{table}
 
+\FloatBarrier
 \section{Discussion and conclusion}
 A measurement of the same knockdown in another activation state carries most of the predictable signal in primary
 T cells (7.6\% skill against a noise ceiling of 19.4\%), while gene representations and K562 reach far less. How
