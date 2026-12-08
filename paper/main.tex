@@ -8,6 +8,11 @@
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{placeins}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\definecolor{navy}{HTML}{1F3A5F}
+\definecolor{red}{HTML}{C0504D}
 \usepackage[hidelinks]{hyperref}
 \usepackage[round,numbers,sort&compress]{natbib}
 \usepackage[font=small,labelfont=bf,labelsep=period]{caption}
@@ -158,6 +163,16 @@ estimates for both input and answer, which shares noise between them and is show
 \setlength{\tabcolsep}{4pt}
 \input{tables/cross_state.tex}
 \end{table*}
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{\input{figures/fig_method.tex}}
+\caption{Gated cross-state model. Expert A carries the measured effect of gene X over to the target state, gene by gene;
+expert B predicts the effect from prior knowledge alone; a gate decides, for each knockdown, how much to trust expert A.
+Inputs and targets come from disjoint donor pairs.}
+\label{fig:method}
+\end{figure}
+
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.78\textwidth]{fig_cross_state.png}
@@ -212,7 +227,7 @@ to the mean. Baselines are the mean of training knockdowns and the linear PCA mo
 
 \subsection{Gated cross-state model}
 For each ordered pair of states (six tasks) and for each state predicted from the other two (three tasks), the model
-predicts the target-state deviation from the training mean with two experts and a gate.
+predicts the target-state deviation from the training mean with two experts and a gate (Figure~\ref{fig:method}).
 The design follows from the three data properties above. Effects are largely shared between states, so copying the
 source effect is a strong start, but each readout gene carries over to a different degree, so expert A learns one
 coefficient per readout gene rather than one global scale. Single effects are noisy and some are rewired, so the

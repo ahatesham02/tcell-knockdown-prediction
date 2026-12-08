@@ -64,11 +64,11 @@ pytest
 | Data | `01_select_perturbations.py`, `02_build_matrices.py`, `03_explore.py`, `04_make_splits.py` | kept knockdowns, effect matrices, CV folds, Figure 1 |
 | Donor pairs | `21_cache_donor_halves.py` | effects estimated from each donor pair separately |
 | Gene features | `06_map_proteins.py`, `07_embed_esmc.py`, `08_embed_scgpt.py`, `11_build_string.py`, `24_celltype_specificity.py`, `25_pseudobulk_celllines.py`, `27_gate_features.py` | ESM C, scGPT, STRING and K562 features, gate inputs |
-| Cross-state transfer | `35_cross_state.py --crosshalf`, `36_cross_state_report.py` | Table 1, Figure 2 |
-| Case study | `39_case_genes.py` | Figure 3 |
+| Cross-state transfer | `35_cross_state.py --crosshalf`, `36_cross_state_report.py` | Table 1, Figure 3 |
+| Case study | `39_case_genes.py` | Figure 4 |
 | Six metrics | `40_crossstate_metrics.py` | Table 2 |
 | Noise ceiling | `34_skill_ceiling.py` | noise ceiling |
-| Never-screened genes | `28_gated_transfer.py`, `29_gated_report.py` | Table 3, Figure 4 |
+| Never-screened genes | `28_gated_transfer.py`, `29_gated_report.py` | Table 3, Figure 5 |
 
 Run them in the order shown. The remaining scripts produce the extra analyses in the supplementary material; all of
 them, and the results recorded during development, are listed in

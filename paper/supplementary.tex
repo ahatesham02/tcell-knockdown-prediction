@@ -630,7 +630,7 @@ screened in K562.}
 \subsection{A learned gate decides when to trust K562}
 \label{sec:gated}
 \textbf{The gated model improves on the current final model} (Table~\ref{tab:gated},
-Figure~4a of the main report). Cross-validated skill rises from $+1.14\%$, $+1.24\%$ and $+1.50\%$ to
+Figure~5a of the main report). Cross-validated skill rises from $+1.14\%$, $+1.24\%$ and $+1.50\%$ to
 $+1.37\%$, $+1.42\%$ and $+1.74\%$, better in every state and in all five folds (paired Wilcoxon over
 knockdowns, $p\leq5\times10^{-9}$). The literature-free version improves by the same amount
 ($+1.28\%$, $+1.29\%$, $+1.63\%$ against $+1.03\%$, $+1.10\%$, $+1.35\%$). The gain replicates on held-out
@@ -648,7 +648,7 @@ The ablations locate the gain: a constant gate adds little ($+1.18\%$, $+1.29\%$
 depends on the knockdown gives all of it, and neither the gene-side inputs nor the noise weights add
 anything (their coefficients are near zero).
 
-\textbf{The gate learns which K562 effects are reliable} (Figure~4b,c of the main report). The largest
+\textbf{The gate learns which K562 effects are reliable} (Figure~5b,c of the main report). The largest
 coefficients favour K562 when the two experts agree, when the K562 knockdown changes many genes and
 is reproducible, and when the gene is essential; a large feature-expert prediction lowers the gate.
 Without seeing any T cell data of the test knockdown, the median gate is 0.82 to 0.87 for knockdowns
