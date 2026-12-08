@@ -156,19 +156,6 @@ condition, the common response that makes the mean baseline strong.}
 \label{fig:data}
 \end{figure*}
 
-\begin{table*}[t]
-\centering
-\caption{Cross-state transfer without shared donor measurements. MSE skill (\%) with source effects from one donor pair and target
-effects (training and test) from the other; mean over five gene folds and six donor splits; $n$, knockdowns. Feat.\,+\,K562,
-expert B; source PCA, ridge on 100 source principal components; stack, convex stack of experts A and B. Noise ceiling, skill of the
-noise-free effect against the half-donor target, the limit set by measurement noise. Same donors, the gated model scored with four-donor
-estimates for both input and answer, which shares noise between them and is shown only to measure the inflation.}
-\label{tab:xs}
-\scriptsize
-\setlength{\tabcolsep}{4pt}
-\input{tables/cross_state.tex}
-\end{table*}
-
 \begin{figure}[t]
 \centering
 \resizebox{\columnwidth}{!}{\input{figures/fig_method.tex}}
@@ -187,19 +174,16 @@ limit set by measurement noise. (b) The gated model scored with the same donors 
 \end{figure*}
 
 \section{Materials and methods}
-\subsection{Task and metrics}
+\subsection{Task, evaluation and metrics}
 A model predicts the 2,000-gene effect of a knockdown from the identity of its target gene and, in the cross-state task,
 from the measured effect of the same knockdown in one or two other states. We use five-fold cross-validation split by
 target gene, so a test gene is unseen in every state. For every test knockdown the column of the target gene itself is
 removed, because its own drop is trivial. We report six metrics, averaged over knockdowns within a fold and then over
-folds.
-
-\subsubsection{MSE skill} $1-\mathrm{MSE}/\mathrm{MSE}_{\mathrm{mean}}$, where $\mathrm{MSE}_{\mathrm{mean}}$ is the error of
-predicting the mean effect of the training knockdowns. Zero means no better than the average knockdown. This is our main
-metric because it penalizes miscalibrated prediction magnitudes, unlike correlation alone.
-\subsubsection{Residual correlation} Pearson $r$ between prediction and truth after subtracting the training mean from
-both. The mean baseline scores 0, so this measures knockdown-specific signal only.
-\subsubsection{Published metrics} Pearson $r$ of the predicted and measured change over all readout genes
+folds. The main metric is MSE skill, $1-\mathrm{MSE}/\mathrm{MSE}_{\mathrm{mean}}$, where $\mathrm{MSE}_{\mathrm{mean}}$ is the error of
+predicting the mean effect of the training knockdowns. Zero means no better than the average knockdown,
+and unlike correlation alone the metric penalizes predictions of the wrong size. The residual correlation is the Pearson
+$r$ between prediction and truth after subtracting the training mean from both; the mean baseline scores 0, so it
+measures knockdown-specific signal only. The other four follow published work: Pearson $r$ of the predicted and measured change over all readout genes
 (Pearson $\Delta$) and over the 20 genes with the largest measured change, as in GEARS and scGPT; the MSE on those 20
 genes (the GEARS headline metric); and the fraction of those 20 genes whose direction, up or down, is predicted
 correctly.
@@ -208,7 +192,6 @@ Differences between models are tested with paired Wilcoxon signed-rank tests on 
 genes recur across donor splits and transfer tasks, these tests are descriptive and their $p$-values should not be read
 as independent-replicate evidence.
 
-\subsection{Evaluation without shared donor measurements}
 All three states were measured in the same four donors. The source and target estimates of a test gene therefore share
 donor and guide noise, and a model that copies the source effect is rewarded for reproducing that noise. We reduce this
 with a \emph{cross-half} design. For each ordered split of the donors into pairs $(a,b)$, every source effect, in
@@ -240,7 +223,7 @@ measurement should not always be trusted: expert B gives a prediction that does 
 when to use which. All parts predict the deviation from the training mean, so the common response is left to the mean
 baseline and the models only have to explain what is specific to a knockdown.
 
-\subsubsection{Expert A, carry-over} For every readout gene $j$ a ridge-shrunk regression links the target deviation to
+Expert A, the carry-over expert, works as follows. For every readout gene $j$ a ridge-shrunk regression links the target deviation to
 the same gene's source deviation, $\hat y_{ij}=\sum_s b_{sj}(x_{s,ij}-\bar x_{s,j})$, with one coefficient per source state
 and readout gene. The coefficient says how strongly that gene's response carries over between states. A ridge map from
 300 principal components of the source effect is then fitted to what is left, and its output is projected onto the 100
@@ -248,25 +231,24 @@ leading principal components of the training targets. In the cross-half design e
 estimate from all six donor pairings, and expert A is trained on all of them at once. This gives six times more rows and
 averages out the noise of any single pairing. Test genes never enter training.
 
-\subsubsection{Expert B, gene features} A convex stack (non-negative weights summing to one, fitted on inner out-of-fold
+Expert B, the feature expert, is a convex stack (non-negative weights summing to one, fitted on inner out-of-fold
 predictions) of the ridge models on K562, STRING, ESM~C and scGPT. It uses no T cell data of the test gene, so it is
 weaker, but a noisy source measurement cannot mislead it.
 
-\subsubsection{Gate} The prediction is $\hat y_i = B_i + g_i(A_i-B_i)$ with $g_i=\sigma(\mathbf a^\top \mathbf z_i + c)$.
+The gate combines the two: the prediction is $\hat y_i = B_i + g_i(A_i-B_i)$ with $g_i=\sigma(\mathbf a^\top \mathbf z_i + c)$.
 A gate of 1 trusts expert A fully and a gate of 0 uses the features. The inputs $\mathbf z_i$ are the size and number of
 changed genes of the source effect, the sizes of both expert predictions and their cosine agreement, all computed from
 donor pair $a$ and the features, never from the target. The parameters are fitted by least squares on inner out-of-fold
 predictions of the training genes. Fitting on out-of-fold predictions matters, because in-sample expert A fits the training data almost exactly.
 
-\subsection{Genes never screened in T cells}
+\subsection{Genes never screened in T cells and case study}
 Without any T cell measurement of the gene, we stack ridge models on all gene features. The \emph{K562 gated model} then
 uses the same gate, with transfer from the measured K562 effect as expert A and the other features as expert B. Its gate
 inputs describe the K562 knockdown (strength, efficiency and replicate agreement), the gene (essentiality, expression in
 K562 and T cells) and the agreement of the experts, and use no T cell knockdown data. In addition to cross-validation by
 gene, we also train on one donor pair and score on the other, so that both genes and donors are unseen.
 
-\subsection{Case study}
-On the rest$\rightarrow$48\,h task we compare, knockdown by knockdown, the cross-state gated model with the K562 gated
+For the case study, on the rest$\rightarrow$48\,h task we compare, knockdown by knockdown, the cross-state gated model with the K562 gated
 model, which uses no T cell data of the gene. For each gene we also compute, over its 200 largest changes and averaged
 over the six splits, the \emph{carry-over} $r$ between its rest effect in pair $a$ and its 48\,h effect in pair $b$, and
 the \emph{reproducibility} $r$ between its 48\,h effects in pairs $a$ and $b$.
@@ -282,6 +264,19 @@ gated model and of the K562 gated model, which uses no T cell data. Bottom, skil
 genes.}
 \label{fig:case}
 \end{figure*}
+
+\begin{table*}[t]
+\centering
+\caption{Cross-state transfer without shared donor measurements. MSE skill (\%) with source effects from one donor pair and target
+effects (training and test) from the other; mean over five gene folds and six donor splits; $n$, knockdowns. Feat.\,+\,K562,
+expert B; source PCA, ridge on 100 source principal components; stack, convex stack of experts A and B. Noise ceiling, skill of the
+noise-free effect against the half-donor target, the limit set by measurement noise. Same donors, the gated model scored with four-donor
+estimates for both input and answer, which shares noise between them and is shown only to measure the inflation.}
+\label{tab:xs}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\input{tables/cross_state.tex}
+\end{table*}
 
 \section{Results}
 \subsection{Cross-state transfer}
