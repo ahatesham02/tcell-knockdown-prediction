@@ -86,11 +86,13 @@ def load_k562(path):
 
 
 def pearson(a, b):
+    """Pearson correlation of two vectors; NaN if either is constant."""
     a, b = a - a.mean(), b - b.mean()
     d = np.sqrt((a * a).sum() * (b * b).sum())
     return float((a * b).sum() / d) if d > 0 else np.nan
 
 
+# Load both K562 screens
 gw, gw_meta, gw_ctrl = load_k562(K562_DIR / "K562_gwps_raw_bulk_01.h5ad")
 es, es_meta, es_ctrl = load_k562(K562_DIR / "K562_essential_raw_bulk_01.h5ad")
 expressed = gw_ctrl.index[(gw_ctrl >= MIN_EXPR).to_numpy()]
@@ -101,6 +103,7 @@ print(f"K562 genome-wide: {len(gw)} targeted genes, {len(expressed)} expressed g
 emb = PCA(n_components=N_PCA, random_state=0).fit_transform(gw[expressed].to_numpy())
 np.savez(FEATURES / "k562.npz", emb=emb.astype(np.float32), gene_id=gw.index.to_numpy().astype(str))
 
+# Readout genes shared with K562
 genes = pd.read_csv(PROC / "genes.csv")
 readout = pd.read_csv(PROC / "readout_genes.csv")
 shared = readout.gene_id[readout.gene_id.isin(expressed)].to_numpy()
@@ -134,6 +137,7 @@ rho_t = pd.read_csv(TABLES / "donor_reliability_per_knockdown.csv").set_index("k
 # ---------------------------------------------------------------------------
 # 1-2. similarity and categories
 # ---------------------------------------------------------------------------
+# Per knockdown: correlation of T cell and K562 effects
 loaded = {}
 rows = []
 for cond in CONDITIONS:
@@ -178,6 +182,7 @@ within = pd.DataFrame(within)
 within["r_corrected"] = (within.r / np.sqrt(within.rho_a * within.rho_b)).where(within.rho_a * within.rho_b > 0)
 within["reliable"] = (within.rho_a >= RHO_MIN) & (within.rho_b >= RHO_MIN)
 
+# Assign each knockdown to a category
 rel_t = sim.rho_t >= RHO_MIN
 k_effect = sim.k562_energy_p < 0.05
 k_works = sim.k562_target_fold < 0.7
@@ -192,11 +197,13 @@ sim["category"] = np.select(
     "not testable")
 sim.to_csv(TABLES / "celltype_similarity.csv", index=False)
 
+# Count reproducible knockdowns per category
 order = ["shared", "rewired", "no effect in K562", "target not expressed in K562", "not testable"]
 cat = (sim[rel_t].groupby(["condition", "category"]).size().unstack(fill_value=0)
        .reindex(index=CONDITIONS, columns=order, fill_value=0))
 print("\nReproducible T cell knockdowns by category:\n" + cat.to_string())
 
+# Median corrected r per comparison
 summary = []
 for cond in CONDITIONS:
     s = sim[(sim.condition == cond) & sim.reliable_both]
@@ -224,6 +231,7 @@ print("\n" + summary.round(3).to_string(index=False))
 print("\nPaired (same genes): K562 vs resting T cells as predictor of the stimulated effect\n"
       + tests.to_string(index=False))
 
+# Strongest T-cell-unique knockdowns
 top = (sim[sim.category.isin(["rewired", "no effect in K562", "target not expressed in K562"])]
        .sort_values("n_downstream", ascending=False).drop_duplicates("gene_id"))
 top.to_csv(TABLES / "celltype_unique.csv", index=False)
@@ -234,6 +242,7 @@ print(top.head(20)[["gene_name", "condition", "n_downstream", "category", "k562_
 # ---------------------------------------------------------------------------
 # 3. prediction with the measured K562 effect as a feature
 # ---------------------------------------------------------------------------
+# Cross-validate models with K562 features and add the script 20 stack
 specs = {"mean": lambda c: Mean(), "ridge:esmc_mid": lambda c: FeatureModel("esmc_mid", c),
          "ridge:string": lambda c: FeatureModel("string", c), "ridge:k562": lambda c: FeatureModel("k562", c),
          "ridge:k562+string": lambda c: FeatureModel("k562+string", c)}
@@ -253,6 +262,7 @@ skill = pred.pivot(index="model", columns="condition", values="skill_mse_mean").
 sd = pred.pivot(index="model", columns="condition", values="skill_mse_std").reindex(models)[CONDITIONS] * 100
 print(f"\nMSE skill (%) on the {per.knockdown.nunique()} knockdowns whose target was screened in K562:")
 print(skill.round(2).to_string())
+# Paired Wilcoxon tests between models
 sig = []
 for cond in CONDITIONS:
     x = per[per.condition == cond].pivot(index="knockdown", columns="model", values="skill_mse")
@@ -269,10 +279,12 @@ print(sig.to_string(index=False))
 # 4. enrichment of T-cell-unique knockdowns
 # ---------------------------------------------------------------------------
 def read_gmt(path):
+    """Read a GMT file into a dict of gene set name -> set of member gene symbols."""
     return {p[0]: {g for g in p[2:] if g} for p in (l.rstrip("\n").split("\t") for l in open(path))}
 
 
 def bh(p):
+    """Benjamini-Hochberg FDR-adjusted p-values, returned in input order."""
     p = np.asarray(p)
     o = np.argsort(p)
     q = np.minimum.accumulate((p[o] * len(p) / (np.arange(len(p)) + 1))[::-1])[::-1]
@@ -281,6 +293,7 @@ def bh(p):
     return out
 
 
+# Hypergeometric test of T-cell-unique genes in each gene set
 universe = set(sim[rel_t].gene_name)
 hits = set(top.gene_name)
 enr = []
@@ -308,6 +321,7 @@ print(enr.head(12)[["library", "gene_set", "n_testable", "n_unique", "expected",
 # figure and LaTeX table
 # ---------------------------------------------------------------------------
 fig, axes = plt.subplots(1, 3, figsize=(15, 4.4), gridspec_kw={"width_ratios": [1.1, 1, 1.25]})
+# Panel a: corrected r, other T cell state vs K562
 ax = axes[0]
 groups = [("Rest vs\nStim 8 h", within[(within.condition == "Stim8hr") & within.reliable].r_corrected),
           ("Rest vs\nStim 48 h", within[(within.condition == "Stim48hr") & within.reliable].r_corrected)]
@@ -322,6 +336,7 @@ ax.set_ylabel("Noise-corrected r between effects")
 ax.set_title("a  Same knockdown, other state vs other cell type", loc="left", fontsize=10)
 ax.tick_params(axis="x", labelsize=8)
 
+# Panel b: category fractions
 ax = axes[1]
 colors = ["#31a354", "#e6550d", "#fd8d3c", "#fdd0a2", "#d9d9d9"]
 left = np.zeros(len(CONDITIONS))
@@ -335,6 +350,7 @@ ax.set_xlabel("% of reproducible T cell knockdowns")
 ax.set_title("b  How do T cell effects look in K562?", loc="left", fontsize=10)
 ax.legend(fontsize=7.5, loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=2, frameon=False)
 
+# Panel c: MSE skill per model
 ax = axes[2]
 w = 0.8 / len(models)
 for i, m in enumerate(models):
@@ -348,6 +364,7 @@ ax.legend(fontsize=7, ncol=2, frameon=False, loc="upper left")
 fig.tight_layout()
 fig.savefig(FIGS / "fig_celltype.png", dpi=200, bbox_inches="tight")
 
+# LaTeX table: similarity summary and model skill
 lines = [r"\begin{tabular}{lrrrr}", r"\toprule",
          r"Comparison & $n$ & median $r$ & median $r_\mathrm{corr}$ & \% $r_\mathrm{corr}<0.3$ \\", r"\midrule"]
 for x in summary.itertuples():
@@ -358,6 +375,7 @@ for m, lab in zip(models, labels):
 lines += [r"\bottomrule", r"\end{tabular}"]
 (TABLES / "celltype.tex").write_text("\n".join(lines) + "\n")
 
+# Copy figure and table into paper/
 for src, dst in [(FIGS / "fig_celltype.png", PROJECT / "paper" / "figures"),
                  (TABLES / "celltype.tex", PROJECT / "paper" / "tables")]:
     shutil.copy(src, dst)

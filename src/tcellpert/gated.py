@@ -35,6 +35,7 @@ _META = {}
 
 
 def _meta():
+    """Load and cache the gate metadata (knockdown and readout tables, T cell expression, gene list)."""
     if not _META:
         z = np.load(FEATURES / "gate_meta.npz")
         _META["kd"] = pd.DataFrame(z["knockdown"], index=z["knockdown_gene"], columns=z["knockdown_cols"])
@@ -76,6 +77,15 @@ def knockdown_features(perts, cond, A, B, context=False):
 
 
 def readout_features(readout_cols, cond, train_Y):
+    """Raw gate inputs u_j for each measured gene.
+
+    Args:
+        readout_cols: column positions of the measured genes in genes.csv.
+        cond: condition name, used to pick the T cell baseline expression column.
+        train_Y: (n_train_knockdowns, n_readouts) training effects, for the response mean and spread.
+    Returns:
+        DataFrame (n_readouts, len(RO_COLS)).
+    """
     m = _meta()
     gid = m["genes"].gene_id.to_numpy()[readout_cols]
     ro = m["ro"].reindex(gid)
@@ -90,6 +100,7 @@ def readout_features(readout_cols, cond, train_Y):
 def noise_weights(R, n_cells, floor=0.05):
     """Reliability of each training knockdown from its effect variance and cell count."""
     s = (R ** 2).mean(1)
+    # fit s = s0 + c / n_cells; c / n_cells is the noise share of each knockdown's variance
     x = 1.0 / np.maximum(n_cells, 1.0)
     X = np.c_[np.ones_like(x), x]
     coef, *_ = np.linalg.lstsq(X, s, rcond=None)
@@ -101,9 +112,11 @@ class Gate:
     """g_ij = sigmoid(a . z_i + b . u_j + c); mode 'const' (a = b = 0), 'kd' (b = 0) or 'full'."""
 
     def __init__(self, mode="full", lam=1e-3, max_iter=200):
+        """Store the gate mode, L2 penalty lam on a and b, and the LBFGS iteration cap."""
         self.mode, self.lam, self.max_iter = mode, lam, max_iter
 
     def _prep(self, Z, U, fit=False):
+        """Standardise Z and U (fitting the scalers when fit=True) and return them as torch tensors."""
         Z, U = Z.to_numpy(dtype=np.float64), U.to_numpy(dtype=np.float64)
         if fit:
             self.zmu, self.zsd = np.nanmean(Z, 0), np.nanstd(Z, 0) + 1e-6
@@ -117,6 +130,7 @@ class Gate:
         return torch.tensor(Zs), torch.tensor(Us)
 
     def _logit(self, Zt, Ut):
+        """Gate logits a . z_i + b . u_j + c as an (n_knockdowns, n_readouts) tensor."""
         out = self.c.expand(Zt.shape[0], Ut.shape[0])
         if self.mode in ("kd", "full"):
             out = out + (Zt @ self.a)[:, None]
@@ -125,9 +139,20 @@ class Gate:
         return out
 
     def fit(self, A, B, R, Z, U, w=None):
+        """Fit the gate parameters by weighted least squares with LBFGS.
+
+        Args:
+            A, B: (n, m) transfer and feature expert predictions (deviations).
+            R: (n, m) observed deviations from the training mean.
+            Z: DataFrame (n, kd features); U: DataFrame (m, readout features).
+            w: optional (n,) per-knockdown weights.
+        Returns:
+            self.
+        """
         self.zcols = list(Z.columns)
         Zt, Ut = self._prep(Z, U, fit=True)
         At, Bt, Rt = (torch.tensor(np.asarray(x, dtype=np.float64)) for x in (A, B, R))
+        # pred - R = B + g D - R, so the residual is E - g D
         D, E = At - Bt, Rt - Bt
         wt = torch.tensor(np.ones(len(A)) if w is None else np.asarray(w, dtype=np.float64))
         scale = float((wt[:, None] * E ** 2).sum())
@@ -138,6 +163,7 @@ class Gate:
         opt = torch.optim.LBFGS(params, max_iter=self.max_iter, line_search_fn="strong_wolfe", tolerance_grad=1e-9)
 
         def closure():
+            """Compute the normalised weighted loss plus penalty and its gradient for LBFGS."""
             opt.zero_grad()
             g = torch.sigmoid(self._logit(Zt, Ut))
             loss = (wt[:, None] * (E - g * D) ** 2).sum() / scale
@@ -149,11 +175,13 @@ class Gate:
         return self
 
     def gate(self, Z, U):
+        """Gate values g as an (n_knockdowns, n_readouts) numpy array."""
         Zt, Ut = self._prep(Z, U)
         with torch.no_grad():
             return torch.sigmoid(self._logit(Zt, Ut)).numpy()
 
     def coefficients(self):
+        """Fitted intercept and coefficients, keyed 'intercept', 'kd:<col>' and 'ro:<col>'."""
         out = {"intercept": float(self.c.detach())}
         out.update({f"kd:{n}": float(v) for n, v in zip(self.zcols, self.a.detach().numpy())})
         out.update({f"ro:{n}": float(v) for n, v in zip(RO_COLS, self.b.detach().numpy())})
@@ -161,6 +189,7 @@ class Gate:
 
 
 def _convex(P, R, members, row_w=None):
+    """Stacking weights over the named base predictions P[n], normalised to sum to one."""
     from .pooled import stack_weights
     w = stack_weights([P[n] for n in members], R, row_w)
     return w / w.sum() if w.sum() > 0 else w

@@ -38,9 +38,11 @@ donor = pd.read_csv(dpath) if dpath.exists() else None
 
 
 def fold_mean(df, extra=()):
+    """Average skill_mse and pearson_resid within each fold (and any extra keys), then over folds, per model and condition."""
     return df.groupby(["model", "condition", *extra, "fold"])[["skill_mse", "pearson_resid"]].mean().groupby(["model", "condition"]).mean()
 
 
+# Summary row per model
 cv, dn = fold_mean(per), (fold_mean(donor, ("split",)) if donor is not None else None)
 sm = sets.groupby(["model", "condition", "fold"]).discrimination.mean().groupby(["model", "condition"]).mean()
 rk = pd.read_csv(T / "donor_reliability_per_knockdown.csv")
@@ -59,6 +61,7 @@ summary = pd.DataFrame(rows)
 summary.to_csv(T / "joint_summary.csv", index=False)
 print(summary.round(3).to_string(index=False))
 
+# Paired Wilcoxon tests between model pairs
 PAIRS = [("gate_joint", "gate_full_noise"), ("stack_k562_joint", "stack_k562"), ("gate_joint_litfree", "gate_full_noise_litfree"),
          ("cond:joint:string", "cond:string"), ("cond:joint:esmc_mid", "cond:esmc_mid")]
 tests = []
@@ -120,6 +123,7 @@ print("\n".join(lines))
 
 # ---- figure
 fig, axes = plt.subplots(1, 3, figsize=(16, 4.4), gridspec_kw={"width_ratios": [3, 3, 2]})
+# Panel a: joint vs T-cell-only STRING ridge by category
 ax = axes[0]
 sub = bycat[bycat.model == "cond:joint:string"].set_index("category").reindex(cats)
 x = np.arange(len(cats))
@@ -130,6 +134,7 @@ ax.set_xticks(x, [c.replace("target not expressed in K562", "not expr. in K562")
 ax.set_ylabel("knockdown-specific r")
 ax.legend(frameon=False, fontsize=8)
 ax.set_title("a  Joint training by category", fontsize=11, loc="left")
+# Panel b: stacks and gates with and without joint models
 ax = axes[1]
 M = ["stack_k562", "stack_k562_joint", "gate_full_noise", "gate_joint"]
 COL = ["#4c72b0", "#8fb0d9", "#c44e52", "#2d6a3e"]
@@ -145,6 +150,7 @@ ax.set_ylabel("MSE skill vs. mean (%)")
 ax.set_ylim(0, s.loc[M, CONDITIONS].to_numpy().max() * 1.35)
 ax.legend(frameon=False, fontsize=7.5, ncol=2, loc="upper left")
 ax.set_title("b  Adding joint models to the best models", fontsize=11, loc="left")
+# Panel c: size of shared and cell-type-specific model parts
 ax = axes[2]
 pp = parts[parts.features == "string"].set_index("condition")[["shared", "t_cell", "k562"]].reindex(CONDITIONS)
 xx = np.arange(3)
@@ -156,6 +162,7 @@ ax.legend(frameon=False, fontsize=8)
 ax.set_title("c  Little is shared (joint STRING)", fontsize=11, loc="left")
 fig.tight_layout()
 fig.savefig(FIGS / "fig_joint.png", dpi=200)
+# Copy table and figure into paper/
 paper = RESULTS.parent / "paper"
 shutil.copy(T / "joint.tex", paper / "tables" / "joint.tex")
 shutil.copy(FIGS / "fig_joint.png", paper / "figures" / "fig_joint.png")

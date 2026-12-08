@@ -26,6 +26,11 @@ METRICS = RESULTS / "metrics"
 
 
 def load_donor_halves():
+    """Load the cached per-donor-pair log fold changes (script 21).
+
+    Returns:
+        Dict of donor pair -> DataFrame (rows: knockdowns, columns: genes.csv order).
+    """
     z = np.load(PROC / "donor_halves.npz")
     return {p: pd.DataFrame(z[f"{p}__lfc"], index=z[f"{p}__obs"]) for p in z["pairs"]}
 
@@ -39,11 +44,13 @@ CASES = {
 }
 SCATTER = ["SUPT20H", "AHR", "ATP5PO", "RAC2"]
 
+# Load the knockdown table and gene index
 perts = pd.read_csv(PROC / "selected_perturbations.csv", index_col="index")
 genes = pd.read_csv(PROC / "genes.csv")
 gid = dict(zip(genes.gene_name, genes.gene_id))
 gcol = dict(zip(genes.gene_id, genes.col))
 
+# Per-knockdown skill of the cross-state, feature-only and never-screened models
 x = pd.read_csv(METRICS / "cross_state_crosshalf_per_knockdown.csv.gz",
                 usecols=["target", "source", "model", "knockdown", "skill_mse", "gate"])
 x = x[(x.target == TGT) & (x.source == SRC)]
@@ -55,12 +62,21 @@ tab = cross.join(feat).join(never)
 tab["gene"] = tab.index.map(perts.target_contrast_gene_name)
 tab["n_down"] = tab.index.map(perts.n_downstream)
 
+# Donor pairs and the six disjoint splits
 H = load_donor_halves()
 P = list(H)
 SPLITS = [(P[0], P[5]), (P[5], P[0]), (P[1], P[4]), (P[4], P[1]), (P[2], P[3]), (P[3], P[2])]
 
 
 def pair_effects(sym, a, b):
+    """Source effect in pair a, target effect in pair b and target effect in pair a for gene sym.
+
+    The target gene itself is zeroed and only the 200 genes with the largest source plus
+    pair-a target effect are kept.
+
+    Returns:
+        (xs, xt, xr), each of length 200.
+    """
     e = gid[sym]
     xs, xt, xr = (H[p].loc[f"{e}_{c}"].to_numpy().copy() for p, c in ((a, SRC), (b, TGT), (a, TGT)))
     for v in (xs, xt, xr):
@@ -70,6 +86,10 @@ def pair_effects(sym, a, b):
 
 
 def corr_stats(sym):
+    """Mean over donor splits of (carry_r, repro_r) for gene sym.
+
+    carry_r is r(source in pair a, target in pair b); repro_r is r(target in pair a, target in pair b).
+    """
     out = []
     for a, b in SPLITS:
         xs, xt, xr = pair_effects(sym, a, b)
@@ -77,6 +97,7 @@ def corr_stats(sym):
     return np.mean(out, 0)
 
 
+# Case table
 rows = []
 for case, gl in CASES.items():
     for s in gl:
@@ -95,6 +116,7 @@ for lo, hi in [(30, 300), (300, 1000), (1000, 1e9)]:
     print(f"{lo}-{hi}: n={len(s)} cross {100*s.cross.mean():.1f}  no T cell {100*s.never.mean():.1f}  "
           f"cross better in {100*(s.cross > s.never).mean():.0f}%")
 
+# Figure, top row: source vs target effect for one example gene per case
 plt.rcParams.update({"font.family": "Times New Roman", "font.size": 10})
 fig = plt.figure(figsize=(10.5, 7))
 gs = fig.add_gridspec(2, 4, height_ratios=[1, 1.15], hspace=0.55, wspace=0.35)
@@ -113,6 +135,7 @@ for k, s in enumerate(SCATTER):
     if k == 0:
         ax.set_ylabel("effect at 48 h (donors 3,4)")
 
+# Figure, bottom row: skill per case gene
 ax = fig.add_subplot(gs[1, :])
 xpos, labels, centers = [], [], []
 i = 0

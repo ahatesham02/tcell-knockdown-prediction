@@ -27,14 +27,22 @@ ours = set(pd.concat([pd.read_csv(PROC / f"perts_{c}.csv") for c in CONDITIONS])
 
 
 def open_h5():
+    """Open the donor-pair h5mu file, locally if present, otherwise through HTTP range requests to S3."""
     return h5py.File(LOCAL if LOCAL.exists() else RangeFile(URL, block=16 * 2**20, max_blocks=8), "r")
 
 
+# List donor pairs
 with open_h5() as h:
     pairs = list(h["mod"].keys())
 
 
 def load(pair):
+    """Read log_fc for our knockdowns from one donor pair.
+
+    Returns:
+        (pair, kept knockdown ids, float32 matrix with columns aligned to genes.csv,
+        zeros for genes missing from the file).
+    """
     with open_h5() as h:
         m = h["mod"][pair]
         obs = read_column(m["obs"], m["obs"].attrs["_index"])
@@ -55,6 +63,7 @@ def load(pair):
     return pair, obs[rows], full
 
 
+# Load all pairs in parallel and save
 with ThreadPoolExecutor(len(pairs)) as ex:
     res = list(ex.map(load, pairs))
 out = {}

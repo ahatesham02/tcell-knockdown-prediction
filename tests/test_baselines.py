@@ -1,9 +1,12 @@
+"""Tests for the baseline models on the synthetic dataset."""
 import numpy as np
 
 from synthetic import write_synthetic
 
 
 def test_baselines_on_synthetic(tmp_path, monkeypatch):
+    """Every baseline returns the right shape; mean scores 0 residual r and ridge_pca finds the signal."""
+    # point the package at the temporary data folder and reload modules that read the path at import
     monkeypatch.setenv("CAP6545_DATA", str(tmp_path))
     import importlib
     import tcellpert.config as config

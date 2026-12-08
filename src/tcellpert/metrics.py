@@ -20,6 +20,7 @@ METRICS = ["pearson_all", "pearson_topk", "pearson_resid", "mse", "skill_mse", "
 
 
 def _pearson(a, b):
+    """Pearson r of two 1-D arrays; 0 when either is constant."""
     a = a - a.mean()
     b = b - b.mean()
     denom = np.sqrt((a * a).sum() * (b * b).sum())

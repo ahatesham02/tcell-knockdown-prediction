@@ -71,6 +71,7 @@ for c in CONDITIONS:
     p = D[c].perts
     ok = p.target_contrast.isin(gpos.index).to_numpy()
     Yg[c][gpos[p.target_contrast[ok]].to_numpy()] = D[c].Y[ok]
+# Gene folds and train / validation split
 gfold = pd.Series(gene_ids).map(fold_of).to_numpy()
 tr_g = np.where(gfold != k)[0]
 val = rng.rand(len(tr_g)) < 0.1
@@ -109,7 +110,9 @@ if K:
 
 
 class Head(nn.Module):
+    """MLP head mapping a mean-pooled protein embedding to readout effects in every state."""
     def __init__(self, d=1152, h=256):
+        """Dropout, hidden layer (d -> h) and a zero-initialized output layer (h -> states x readout genes)."""
         super().__init__()
         self.drop = nn.Dropout(args.dropout)
         self.A = nn.Sequential(nn.Linear(d, h), nn.GELU())
@@ -118,6 +121,7 @@ class Head(nn.Module):
         nn.init.zeros_(self.W.bias)
 
     def forward(self, z):
+        """Return predictions of shape (batch, states, readout genes)."""
         return self.W(self.A(self.drop(z))).view(len(z), len(CONDITIONS), G)
 
 
@@ -125,6 +129,11 @@ head = Head().to(dev)
 
 
 def encode(idx, train):
+    """Embed the proteins of genes idx with ESM C and apply the head.
+
+    Sequences longer than args.crop are cropped (random window if train, else the central window);
+    residues are mean-pooled with BOS and EOS excluded.
+    """
     toks = []
     for i in idx:
         s = seqs[gene_ids[i]]
@@ -148,12 +157,14 @@ def encode(idx, train):
 
 
 def loss_on(idx, train):
+    """Skill-weighted squared error on genes idx, averaged over observed (gene, state) pairs."""
     P = encode(idx, train)
     T = R[idx].to(dev)
     ok = ~torch.isnan(T[:, :, 0])
     return (Wt[idx].to(dev) * (P - torch.nan_to_num(T)) ** 2).sum() / ok.sum()
 
 
+# Optimizer with separate learning rates for head and encoder
 params = [{"params": head.parameters(), "lr": args.lr_head}]
 if K:
     params.append({"params": [p_ for p_ in enc.parameters() if p_.requires_grad], "lr": args.lr})
@@ -161,12 +172,14 @@ opt = torch.optim.AdamW(params, weight_decay=0.01)
 
 
 def by_length(idx):          # batches of similar length: less padding
+    """Split idx into batches of genes with similar (cropped) sequence length."""
     idx = np.asarray(idx)
     o = idx[np.argsort([min(len(seqs[gene_ids[i]]), args.crop) for i in idx])]
     return [o[s:s + args.batch] for s in range(0, len(o), args.batch)]
 
 
 def evaluate_loss(idx):
+    """Skill-weighted loss on genes idx without gradients (models in eval mode)."""
     enc.eval(); head.eval()
     tot = n = 0.0
     with torch.no_grad():
@@ -179,12 +192,14 @@ def evaluate_loss(idx):
 
 
 def snapshot():
+    """Copy the head weights and the trainable encoder weights (top blocks and final norm)."""
     return {"head": {a: v.detach().clone() for a, v in head.state_dict().items()},
             "enc": {a: v.detach().clone() for a, v in enc.state_dict().items()
                     if any(f"blocks.{i}." in a for i in range(len(blocks) - K, len(blocks))) or
                     ("norm" in a and "blocks" not in a)}}
 
 
+# Train with early stopping on the validation loss
 t0 = time.time()
 best, best_state, bad = evaluate_loss(va_g), snapshot(), 0
 print(f"start val {best:.3f}", flush=True)
@@ -212,6 +227,7 @@ enc.eval(); head.eval()
 
 
 def predict(idx):
+    """Predict all states for genes idx; returns an array of shape (len(idx), states, readout genes)."""
     out = np.zeros((len(idx), len(CONDITIONS), G), np.float32)
     pos = {g: j for j, g in enumerate(idx)}
     with torch.no_grad():
@@ -220,6 +236,7 @@ def predict(idx):
     return out
 
 
+# One shrinkage factor per state, fitted on the validation genes
 Pv = predict(va_g)
 shrink = {}
 for s, c in enumerate(CONDITIONS):
@@ -230,11 +247,13 @@ print("shrink", shrink, flush=True)
 
 
 def ridge(Xtr, Rr, Xte):
+    """Standardize and clip features, fit RidgeCV on training rows, and predict test rows."""
     sc = StandardScaler().fit(Xtr)
     return RidgeCV(alphas=np.logspace(0, 6, 13)).fit(np.clip(sc.transform(Xtr), -5, 5), Rr).predict(
         np.clip(sc.transform(Xte), -5, 5))
 
 
+# Score test knockdowns, with the frozen ESM C ridge as reference
 rec, save = [], {}
 for s, c in enumerate(CONDITIONS):
     p = D[c].perts
@@ -257,6 +276,7 @@ for s, c in enumerate(CONDITIONS):
         mm.insert(0, "condition", c)
         rec.append(mm)
         print(f"{c} {name} skill {100 * mm.skill_mse.mean():+.2f}", flush=True)
+# Write metrics and predictions (skipped in smoke runs)
 if args.smoke:
     sys.exit(0)
 pd.concat(rec, ignore_index=True).to_csv(METRICS / f"ft_esmc_B{K}_fold{k}_per_knockdown.csv.gz", index=False)

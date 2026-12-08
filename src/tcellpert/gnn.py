@@ -83,7 +83,10 @@ def node_features():
 
 
 class _GNN(nn.Module):
+    """Residual graph convolution network with a linear decoder and a per-condition output bias."""
+
     def __init__(self, d_in, d_out, n_cond, hidden=256, layers=2, dropout=0.2):
+        """Build the input layer, `layers` propagation blocks and the decoder."""
         super().__init__()
         self.inp = nn.Linear(d_in, hidden)
         self.prop = nn.ModuleList([nn.Linear(hidden, hidden) for _ in range(layers)])
@@ -94,8 +97,19 @@ class _GNN(nn.Module):
         self.bias = nn.Parameter(torch.zeros(n_cond, d_out))
 
     def forward(self, A, x, cond, rows):
+        """Predict deviations for selected nodes.
+
+        Args:
+            A: (n, n) normalised sparse adjacency.
+            x: (n, d_in) node inputs.
+            cond: condition index, selects the output bias.
+            rows: node indices to read out.
+        Returns:
+            (len(rows), d_out) tensor.
+        """
         h = torch.nn.functional.gelu(self.inp(x))
         for P, S, N in zip(self.prop, self.self_, self.norms):
+            # neighbour message plus self transform, added residually and layer-normalised
             h = N(h + torch.nn.functional.gelu(P(torch.sparse.mm(A, self.drop(h))) + S(h)))
         return self.dec(self.drop(h[rows])) + self.bias[cond]
 
@@ -105,11 +119,21 @@ class GNNModel:
 
     def __init__(self, graph="litfree", n_label=64, n_seeds=3, max_epochs=400, patience=40, lr=1e-3, wd=1e-3,
                  mask_frac=0.25, hidden=256, dropout=0.2, out_pca=None):
+        """Store hyperparameters; out_pca=k predicts scores in a top-k PCA basis instead of all genes."""
         self.graph, self.n_label, self.n_seeds = graph, n_label, n_seeds
         self.hidden, self.dropout, self.out_pca = hidden, dropout, out_pca
         self.max_epochs, self.patience, self.lr, self.wd, self.mask_frac = max_epochs, patience, lr, wd, mask_frac
 
     def _inputs(self, ci, visible_rows, label_feats):
+        """Node input matrix for condition index ci: gene features, label channel, visibility flag, one-hot.
+
+        Args:
+            ci: condition index.
+            visible_rows: node indices whose labels are shown.
+            label_feats: (len(visible_rows), n_label) scaled PCA label scores for those nodes.
+        Returns:
+            (n_nodes, d_in) float32 tensor.
+        """
         n = self.base.shape[0]
         lab = np.zeros((n, self.n_label), dtype=np.float32)
         flag = np.zeros((n, 1), dtype=np.float32)
@@ -130,7 +154,7 @@ class GNNModel:
             R = d.Y - self.means[c]
             self.pcas[c] = PCA(n_components=self.n_label, random_state=0).fit(R)
             L = self.pcas[c].transform(R)
-            self.L_scale = getattr(self, "L_scale", L.std())
+            self.L_scale = getattr(self, "L_scale", L.std())  # set once, from the first condition
             if self.out_pca:  # predict scores in the top-k PCA basis of the training residuals
                 self.out_basis = getattr(self, "out_basis", {})
                 pc = PCA(n_components=self.out_pca, random_state=0).fit(R)

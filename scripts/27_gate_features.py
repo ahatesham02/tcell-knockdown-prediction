@@ -30,6 +30,7 @@ import pandas as pd
 from tcellpert.celllines import MIN_EXPR, load_effects
 from tcellpert.config import FEATURES, PROC, RAW, RESULTS
 
+# Load effects in all four cell lines
 eff, ctrl = {}, {}
 for line in ["k562", "rpe1", "jurkat", "hepg2"]:
     eff[line], ctrl[line] = load_effects(line)
@@ -64,16 +65,19 @@ if miss.any():
     bin_rho = ref.assign(bin=b(ref.k562_n_changed)).groupby("bin").rho_k.median()
     kd.loc[idx, "rho_k"] = pd.Series(b(obs.anderson_darling_counts.reindex(idx).fillna(0)), index=idx).map(bin_rho)
 
+# Essential gene flag: targeted in any of the essential-gene screens
 essential = set().union(*[set(eff[l].index) for l in ["rpe1", "jurkat", "hepg2"]])
 kd["essential"] = kd.index.isin(essential).astype(float)
 
 
 def pearson(a, b):
+    """Pearson correlation of two vectors; NaN if either is constant."""
     a, b = a - a.mean(), b - b.mean()
     d = np.sqrt((a * a).sum() * (b * b).sum())
     return float((a * b).sum() / d) if d > 0 else np.nan
 
 
+# Conservation: correlation of K562 and other-line effects per knockdown
 cons = {}
 for line in ["rpe1", "jurkat", "hepg2"]:
     genes_ok = ctrl["k562"].index[(ctrl["k562"] >= MIN_EXPR).to_numpy()]
@@ -90,6 +94,7 @@ for line in ["rpe1", "jurkat", "hepg2"]:
 kd["conservation"] = pd.DataFrame(cons).reindex(kd.index).mean(axis=1)
 print(kd.describe().T.round(3).to_string())
 
+# Readout gene features
 readout = pd.read_csv(PROC / "readout_genes.csv")
 ro = pd.DataFrame(index=readout.gene_id.to_numpy())
 c = ctrl["k562"].reindex(ro.index)
@@ -97,6 +102,7 @@ ro["k562_expressed"] = (c >= MIN_EXPR).astype(float).to_numpy()
 ro["k562_ctrl"] = np.log1p(c.fillna(0)).to_numpy()
 print(f"readout genes expressed in K562: {int(ro.k562_expressed.sum())} of {len(ro)}")
 
+# Save
 np.savez(FEATURES / "gate_meta.npz",
          knockdown_gene=kd.index.to_numpy().astype(str), knockdown_cols=np.array(kd.columns, dtype=str),
          knockdown=kd.to_numpy(dtype=np.float32),

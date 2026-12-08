@@ -49,7 +49,8 @@ def _solve_all(Z, Y, alphas):
     More stable than an SVD of Z, which failed to converge in float32 because of the all-zero blocks."""
     Z, Y = Z.astype(np.float64), Y.astype(np.float64)
     lam, V = np.linalg.eigh(Z.T @ Z)
-    lam = np.clip(lam, 0, None)
+    lam = np.clip(lam, 0, None)  # remove tiny negative eigenvalues from round-off
+    # W = V diag(1 / (lam + a)) V' Z'Y for each alpha a
     VtZtY = V.T @ (Z.T @ Y)
     return [(V @ (VtZtY / (lam + a)[:, None])).astype(np.float32) for a in alphas]
 
@@ -58,9 +59,19 @@ class JointRidge:
     """Base model with the FeatureModel interface: fit(ConditionData), predict(perts) -> full prediction."""
 
     def __init__(self, spec, cond, seed=0):
+        """Store the feature spec, condition name and the seed for the validation split."""
         self.spec, self.cond, self.seed = spec, cond, seed
 
     def _augment(self, X, ctx, s):
+        """Augmented features [X, s X, 0] for T cell rows (ctx 0) and [X, 0, s X] for K562 rows (ctx 1).
+
+        Args:
+            X: (n, d) features.
+            ctx: (n,) cell type per row, 0 = T cell, 1 = K562.
+            s: scale of the cell-type-specific blocks.
+        Returns:
+            (n, 3 d) float32 array.
+        """
         Z = np.zeros((len(X), 3 * X.shape[1]), dtype=np.float32)
         d = X.shape[1]
         Z[:, :d] = X
@@ -69,6 +80,7 @@ class JointRidge:
         return Z
 
     def fit(self, train):
+        """Fit features, PCA and the joint ridge on T cell training rows plus K562 rows, tuning alpha and s."""
         self.mean = train.Y.mean(0)
         R = (train.Y - self.mean).astype(np.float32)
         genes = pd.read_csv(PROC / "genes.csv")
@@ -121,6 +133,7 @@ class JointRidge:
         return out
 
     def predict(self, perts):
+        """Full prediction (training mean plus T cell part) per knockdown; the mean where features are missing."""
         X, has = self.src.transform(perts)
         out = np.tile(self.mean, (len(perts), 1)).astype(np.float32)
         if has.any():

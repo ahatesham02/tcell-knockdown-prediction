@@ -33,12 +33,14 @@ from tcellpert.config import CONDITIONS, FIGS, METRICS, N_FOLDS, PROC, RAW, RESU
 from tcellpert.io import load_condition, load_folds
 from tcellpert.models import FeatureModel
 
+# Load State gene names
 STATE = RAW / "state"
 var = pickle.load(open(STATE / "var_dims.pkl", "rb"))
 state_genes = np.array(var["gene_names"])
 
 
 def de_matrix(path):
+    """Read a State DE csv into a target x gene matrix of log2 fold changes (columns named by gene)."""
     d = pd.read_csv(path, usecols=["target", "feature", "fold_change"])
     d["lfc"] = np.log2(d.fold_change.clip(1e-3, 1e3))
     m = d.pivot(index="target", columns="feature", values="lfc")
@@ -46,6 +48,7 @@ def de_matrix(path):
     return m
 
 
+# Load State predicted and real Jurkat effects
 pred_j = de_matrix(STATE / "jurkat_pred_de.csv")
 real_j = de_matrix(STATE / "jurkat_real_de.csv")
 print(f"State zero-shot Jurkat: {pred_j.shape[0]} knockdowns x {pred_j.shape[1]} genes")
@@ -55,11 +58,13 @@ fold_of = load_folds()
 
 
 def pearson(a, b):
+    """Pearson correlation of two vectors; 0 if either is constant."""
     a, b = a - a.mean(), b - b.mean()
     d = np.sqrt((a * a).sum() * (b * b).sum())
     return float((a * b).sum() / d) if d > 0 else 0.0
 
 
+# Score every source per knockdown in each condition
 rows = []
 for cond in CONDITIONS:
     data = load_condition(cond)
@@ -99,6 +104,7 @@ for cond in CONDITIONS:
                          "r_specific": pearson((P[i] - avg_p)[keep], (true[i] - avg_true)[keep])})
     print(f"{cond}: {len(idx)} knockdowns in both State Jurkat and our data; {shared.sum()} shared readout genes")
 
+# Summarize, test State against the other sources and write tables
 per = pd.DataFrame(rows)
 per.to_csv(METRICS / "state_jurkat_per_knockdown.csv.gz", index=False)
 summ = per.groupby(["condition", "source"])[["r_all", "r_specific"]].mean().unstack(0)
@@ -122,6 +128,7 @@ with pd.option_context("display.width", 200):
     print(summ.round(3))
     print(tests.round(4).to_string(index=False))
 
+# Figure: mean r per source and condition
 fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
 cols = ["#b8c4c6", "#e85d57", "#00a896", "#0b3c49"]
 for ax, metric, lab in [(axes[0], "r_all", "Pearson r with primary T cell effect"),

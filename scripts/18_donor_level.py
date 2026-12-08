@@ -42,6 +42,7 @@ data = load_donor_halves()
 pairs = list(data)
 donors = sorted({d for p in pairs for d in p.split("_")})
 
+# Pair each donor pair with its complementary (disjoint) pair
 splits = []
 for p in pairs:
     a = set(p.split("_"))
@@ -52,11 +53,13 @@ print("disjoint donor splits:", splits)
 
 
 def pearson(a, b):
+    """Pearson correlation of two vectors; NaN if either is constant."""
     a, b = a - a.mean(), b - b.mean()
     d = np.sqrt((a * a).sum() * (b * b).sum())
     return float((a * b).sum() / d) if d > 0 else np.nan
 
 
+# Per condition and split: split-half reliability and donor-held-out CV
 fold_of = load_folds()
 ceil_rows, per_rows, pert_tabs = [], [], {}
 for cond in CONDITIONS:
@@ -189,6 +192,7 @@ k["ceil_half"] = np.sqrt(k.r_split.clip(lower=0))
 k["ceil_half_spec"] = np.sqrt(k.r_split_specific.clip(lower=0))
 pm = pd.read_csv(METRICS / "donor_heldout_per_knockdown.csv.gz").merge(
     k[["knockdown", "condition", "strength", "ceil_half", "ceil_half_spec"]], on=["knockdown", "condition"])
+# Matched ceiling table per strength bin
 rows = []
 for b, g in list(pm.groupby("strength", observed=True)) + [("all", pm)]:
     u = g.drop_duplicates(["knockdown", "condition"])

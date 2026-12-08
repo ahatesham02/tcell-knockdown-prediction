@@ -9,6 +9,15 @@ import pandas as pd
 
 
 def write_synthetic(proc, n_genes=400, n_readout=200, n_targets=150, rank=5, seed=0):
+    """Write genes.csv, readout_genes.csv, per-condition perts and lfc files, and selected_perturbations.csv.
+
+    Args:
+        proc: pathlib.Path of the processed-data folder to create.
+        n_genes: number of measured genes; the first n_readout are readout genes.
+        n_targets: knockdowns per condition (same targets in all three conditions).
+        rank: dimension of the latent gene factors u.
+        seed: random seed.
+    """
     rng = np.random.default_rng(seed)
     proc.mkdir(parents=True, exist_ok=True)
     gene_ids = [f"ENSG{i:011d}" for i in range(n_genes)]

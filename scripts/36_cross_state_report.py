@@ -30,9 +30,11 @@ ORDER = [("Stim8hr", "Rest"), ("Stim48hr", "Rest"), ("Stim8hr+Stim48hr", "Rest")
 
 
 def task_name(src, tgt):
+    """LaTeX label of a transfer task: short source state name(s), an arrow, and the target state."""
     return " + ".join(ST[s] for s in src.split("+")) + r" $\rightarrow$ " + ST[tgt]
 
 
+# Load cross-half metrics, noise ceilings and the same-donor CV summary
 per = pd.read_csv(METRICS / "cross_state_crosshalf_per_knockdown.csv.gz")
 ceil = pd.read_csv(METRICS / "cross_state_crosshalf_ceiling.csv.gz")
 cv = pd.read_csv(RESULTS / "tables" / "cross_state_summary.csv")
@@ -64,6 +66,7 @@ tests.to_csv(RESULTS / "tables" / "cross_state_tests.csv", index=False)
 pd.set_option("display.width", 200)
 print(main.round(2).to_string())
 print(tests.round(4).to_string())
+# Mean skill over single-source, two-source and all tasks
 single = main.iloc[[0, 1, 3, 4, 6, 7]]
 two = main.iloc[[2, 5, 8]]
 for nm, part in [("single", single), ("two", two), ("all", main)]:

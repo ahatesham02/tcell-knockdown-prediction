@@ -42,11 +42,13 @@ ALPHAS = np.logspace(0, 6, 13)
 
 
 def ridge_fit_predict(Xtr, Rtr, Xte):
+    """Standardize and clip features, fit RidgeCV on training rows, and predict test rows."""
     sc = StandardScaler().fit(Xtr)
     m = RidgeCV(alphas=ALPHAS).fit(np.clip(sc.transform(Xtr), -5, 5), Rtr)
     return m.predict(np.clip(sc.transform(Xte), -5, 5))
 
 
+# Load Rest data and evaluate each stimulated target condition
 fold_of = load_folds()
 rest = load_condition("Rest")
 genes = pd.read_csv(PROC / "genes.csv")
@@ -64,6 +66,7 @@ for target in ["Stim8hr", "Stim48hr"]:
     X_esm, has_esm = esm.transform(perts)
     print(f"{target}: {len(common)} genes kept in both Rest and {target}")
 
+    # Fit and evaluate every model per gene fold
     for k in range(N_FOLDS):
         tr, te = np.where(folds != k)[0], np.where(folds == k)[0]
         mean_stim, mean_rest = Y[tr].mean(0), R_rest[tr].mean(0)
@@ -110,6 +113,7 @@ for target in ["Stim8hr", "Stim48hr"]:
                       "n_downstream_rest": int(rest.perts.n_downstream.iloc[ir[i]]),
                       "n_downstream_stim": int(perts.n_downstream.iloc[i])})
 
+# Summarize and write metrics
 per = pd.concat(records, ignore_index=True)
 summary = summarize(per)
 per.to_csv(METRICS / "transfer_per_knockdown.csv.gz", index=False)
@@ -129,6 +133,7 @@ print("\nMost state-specific strong knockdowns (lowest rest-vs-stim r):")
 print(strong.head(15)[["gene_name", "condition", "rest_vs_stim_r", "n_downstream_rest", "n_downstream_stim"]]
       .round(3).to_string(index=False))
 
+# Figure: transfer models per target condition
 order = ["mean_stim", "copy_rest", "shift_rest", "ridge_esmc", "ridge_rest", "ridge_rest+esmc"]
 labels = ["Mean (stim)", "Copy rest", "Rest + shift", "Ridge: ESM C", "Ridge: rest effect", "Ridge: rest + ESM C"]
 fig, axes = plt.subplots(1, 2, figsize=(12, 4.3))

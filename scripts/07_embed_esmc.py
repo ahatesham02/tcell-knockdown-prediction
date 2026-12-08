@@ -27,12 +27,14 @@ ap.add_argument("--max-proteins", type=int, default=0,
                      "sequence lengths, so long runs are done as a loop of fresh processes")
 args = ap.parse_args()
 
+# Load the gene-protein map
 FEATURES.mkdir(parents=True, exist_ok=True)
 out, part = FEATURES / "esmc600m.npz", FEATURES / "esmc600m.partial.npz"
 m = pd.read_csv(PROC / "gene_protein_map.csv").dropna(subset=["sequence"])
 # shortest first: fast early progress, and checkpoints are frequent
 m = m.sort_values("length").reset_index(drop=True)
 
+# Load ESM C and, on a fresh run, sanity check the weights
 model, tok = load_esmc(ESMC_WEIGHTS, args.device)
 if not part.exists():
     acc = masked_lm_accuracy(model, tok, m.sequence.sample(20, random_state=0).tolist())
@@ -40,6 +42,7 @@ if not part.exists():
     if acc < 0.3:
         sys.exit("weights look wrong; aborting")
 
+# Resume from a partial checkpoint if one exists
 done = {}
 if part.exists():
     z = np.load(part, allow_pickle=True)
@@ -48,11 +51,13 @@ if part.exists():
 
 
 def save(path):
+    """Write all embeddings collected so far (the global `done` dict) to an npz file at path."""
     ids = list(done)
     np.savez(path, gene_id=np.array(ids), last=np.stack([done[g][0] for g in ids]),
              mid=np.stack([done[g][1] for g in ids]))
 
 
+# Embed the remaining proteins, checkpointing as we go
 t0 = time.time()
 todo = m[~m.gene_id.isin(done)]
 if args.max_proteins:
@@ -67,6 +72,7 @@ for i, r in enumerate(todo.itertuples(), 1):
     if args.device == "mps" and (i % 100 == 0 or len(r.sequence) > 1000):
         torch.mps.empty_cache()
 
+# Save the final file, or the partial one if proteins remain
 if len(done) < len(m):
     save(part)
     print(f"batch finished: {len(done)}/{len(m)} embedded; run again to continue")

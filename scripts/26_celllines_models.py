@@ -51,6 +51,7 @@ COND_LABEL = {"Rest": "Rest", "Stim8hr": "Stim 8 h", "Stim48hr": "Stim 48 h"}
 # ---------------------------------------------------------------------------
 # 1. features
 # ---------------------------------------------------------------------------
+# Load each line's effects and save a PCA embedding per line
 eff, ctrl = {}, {}
 for line in LINES:
     eff[line], ctrl[line] = load_effects(line)
@@ -62,6 +63,7 @@ for line in LINES:
         np.savez(FEATURES / f"{line}.npz", emb=emb.astype(np.float32), gene_id=eff[line].index.to_numpy().astype(str))
     print(f"{LABEL[line]}: {len(eff[line])} targeted genes, {len(expressed)} expressed genes")
 
+# Combine standardized per-line embeddings into one feature
 blocks, union = [], sorted(set().union(*[set(eff[l].index) for l in LINES]))
 for line in LINES:
     z = np.load(FEATURES / f"{line}.npz")
@@ -78,11 +80,13 @@ print(f"combined cell-line feature: {len(union)} genes x {comb.shape[1]} columns
 # 2. similarity on knockdowns measured in all four lines
 # ---------------------------------------------------------------------------
 def pearson(a, b):
+    """Pearson correlation of two vectors; NaN if either is constant."""
     a, b = a - a.mean(), b - b.mean()
     d = np.sqrt((a * a).sum() * (b * b).sum())
     return float((a * b).sum() / d) if d > 0 else np.nan
 
 
+# Correlate T cell effects with each line's effect
 genes = pd.read_csv(PROC / "genes.csv")
 readout = pd.read_csv(PROC / "readout_genes.csv")
 shared = readout.gene_id[np.logical_and.reduce([readout.gene_id.isin(eff[l].columns) for l in LINES])].to_numpy()
@@ -108,6 +112,7 @@ strong = sim[sim.n_downstream >= 100].groupby(["line", "condition"]).r.median().
 n_sim = sim.groupby("condition").knockdown.nunique()
 print(f"\nMedian r with T cell effects ({len(shared)} shared readout genes; knockdowns in all 4 lines: "
       f"{n_sim.to_dict()}):\n{sim_tab.round(3).to_string()}\nstrong knockdowns (>=100 genes):\n{strong.round(3).to_string()}")
+# Paired tests: Jurkat vs the other lines
 x = sim.pivot_table(index=["condition", "knockdown"], columns="line", values="r")
 if "jurkat" in LINES:
     sim_tests = pd.DataFrame([{"comparison": f"jurkat vs {o}", "median_diff": (x.jurkat - x[o]).median(),
@@ -120,6 +125,7 @@ pd.concat({"all": sim_tab, "strong": strong}).to_csv(TABLES / "celllines_similar
 # ---------------------------------------------------------------------------
 # 3-4. cross-validated models with out-of-fold predictions
 # ---------------------------------------------------------------------------
+# Model specs, then CV per condition and fold
 specs = {"mean": lambda c: Mean(), "ridge_pca": lambda c: RidgePCA(),
          "ridge:esmc_mid": lambda c: FeatureModel("esmc_mid", c), "ridge:string": lambda c: FeatureModel("string", c),
          **{f"ridge:{l}": (lambda c, l=l: FeatureModel(l, c)) for l in LINES},
@@ -153,6 +159,7 @@ for cond in CONDITIONS:
             sm.insert(0, "model", name)
             srecs.append(sm)
     print(f"{cond}: CV done", flush=True)
+# Add the earlier stacks and write per-knockdown metrics
 per = pd.concat(recs, ignore_index=True)
 stacks = pd.concat([pd.read_csv(METRICS / "improved_per_knockdown.csv.gz").query("model == 'stack_all_convex'")
                     .assign(model="stack"),
@@ -172,6 +179,7 @@ labels = {"mean": "Mean", "ridge_pca": "Linear PCA", "ridge:esmc_mid": "ESM C", 
           "ridge:jurkat": "Jurkat effect", "ridge:k562": "K562 effect", "ridge:celllines": "All 4 cell lines",
           "ridge:k562+string": "K562 + STRING", "ridge:celllines+string": "4 cell lines + STRING",
           "stack+k562": "Stack + K562"}
+# Summaries on knockdowns in all lines and in any line
 out = []
 for subset, genes_in in [("in all 4 lines", in_all), ("in any line", in_any)]:
     s = summarize(per[per.gene_id.isin(genes_in)])
@@ -187,6 +195,7 @@ for subset in ["in all 4 lines", "in any line"]:
     print(f"\nMSE skill (%), knockdowns {subset} (n = {nkd}):")
     print((100 * t.reindex(models)[CONDITIONS]).round(2).rename(index=labels).to_string())
 
+# Paired Wilcoxon tests between models
 sig = []
 for cond in CONDITIONS:
     x = per[(per.condition == cond) & per.gene_id.isin(in_any)].pivot(index="knockdown", columns="model", values="skill_mse")
@@ -204,6 +213,7 @@ sig = pd.DataFrame(sig)
 sig.to_csv(TABLES / "celllines_tests.csv", index=False)
 print(sig.round(5).to_string(index=False))
 
+# Set-level metrics (discrimination, DE overlap)
 sper = pd.concat(srecs, ignore_index=True)
 sper.to_csv(METRICS / "celllines_setmetrics_per_knockdown.csv.gz", index=False)
 smodels = [m for m in models if not m.startswith("stack")]
@@ -223,6 +233,7 @@ if os.environ.get("SKIP_DONOR"):
 # ---------------------------------------------------------------------------
 # 5. donor-held-out ridge models
 # ---------------------------------------------------------------------------
+# Disjoint donor splits
 halves = load_donor_halves()
 pairs = list(halves)
 donors = sorted({d for p in pairs for d in p.split("_")})
@@ -235,6 +246,7 @@ readout_cols = readout["col"].to_numpy()
 dspecs = {"mean": lambda c: Mean(), "ridge:string": lambda c: FeatureModel("string", c),
           "ridge:k562": lambda c: FeatureModel("k562", c), "ridge:k562+string": lambda c: FeatureModel("k562+string", c),
           "ridge:celllines+string": lambda c: FeatureModel("celllines+string", c)}
+# Train on one donor half, score on the other, per fold
 drec = []
 for cond in CONDITIONS:
     perts = pd.read_csv(PROC / f"perts_{cond}.csv")
@@ -260,6 +272,7 @@ for cond in CONDITIONS:
                     m.insert(0, "model", name)
                     drec.append(m)
     print(f"{cond}: donor-held-out done", flush=True)
+# Summaries and paired tests
 dper = pd.concat(drec, ignore_index=True)
 dper["gene_id"] = dper.knockdown.map(kd_gene)
 dper.to_csv(METRICS / "celllines_donor_per_knockdown.csv.gz", index=False)
@@ -291,6 +304,7 @@ print(dsig.round(5).to_string(index=False))
 # figure and LaTeX table
 # ---------------------------------------------------------------------------
 fig, axes = plt.subplots(1, 3, figsize=(15, 4.3), gridspec_kw={"width_ratios": [0.9, 1.3, 1]})
+# Panel a: similarity of each line to T cells
 ax = axes[0]
 w = 0.8 / len(LINES)
 colors = {"k562": "#fd8d3c", "rpe1": "#9e9ac8", "jurkat": "#3182bd", "hepg2": "#74c476"}
@@ -301,6 +315,7 @@ ax.set_ylabel("Median r with T cell effect")
 ax.set_title("a  Which cell line looks most like T cells?", loc="left", fontsize=10)
 ax.legend(fontsize=8, frameon=False)
 
+# Panel b: CV skill of models with cell-line effects
 ax = axes[1]
 sub = summary[summary.subset == "in any line"]
 pm = ["ridge:string", "stack", "ridge:k562", "ridge:celllines", "ridge:k562+string", "ridge:celllines+string", "stack+k562"]
@@ -315,6 +330,7 @@ ax.set_ylabel("MSE skill vs. mean (%)")
 ax.set_title("b  Models with measured cell-line effects", loc="left", fontsize=10)
 ax.legend(fontsize=7, ncol=2, frameon=False, loc="upper left")
 
+# Panel c: donor-held-out skill
 ax = axes[2]
 dm = list(dspecs)
 w = 0.8 / len(dm)
@@ -331,6 +347,7 @@ ax.legend(fontsize=7, frameon=False, loc="upper left")
 fig.tight_layout()
 fig.savefig(FIGS / "fig_celllines.png", dpi=200, bbox_inches="tight")
 
+# LaTeX table
 sk = summary[summary.subset == "in any line"].pivot(index="model", columns="condition", values="skill_mse_mean") * 100
 disc = ssum.pivot(index="model", columns="condition", values="discrimination_mean")
 ov = ssum.pivot(index="model", columns="condition", values="de_overlap_mean")
@@ -346,6 +363,7 @@ for m in ["mean", "ridge_pca", "ridge:esmc_mid", "ridge:string", "stack", "ridge
     lines.append(" & ".join(row) + r" \\")
 lines += [r"\bottomrule", r"\end{tabular}"]
 (TABLES / "celllines.tex").write_text("\n".join(lines) + "\n")
+# Copy figure and table into paper/
 for src, dst in [(FIGS / "fig_celllines.png", PROJECT / "paper" / "figures"),
                  (TABLES / "celllines.tex", PROJECT / "paper" / "tables")]:
     shutil.copy(src, dst)

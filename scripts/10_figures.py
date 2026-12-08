@@ -25,12 +25,14 @@ TABLES = RESULTS / "tables"
 TABLES.mkdir(parents=True, exist_ok=True)
 FIGS.mkdir(parents=True, exist_ok=True)
 
+# Load per-knockdown metrics and summarize per model and condition
 base = pd.read_csv(METRICS / "baselines_per_knockdown.csv.gz")
 feat = pd.concat([pd.read_csv(f) for f in sorted(METRICS.glob("feature_models*_per_knockdown.csv.gz"))])
 feat = feat[feat.model != "mean"].drop_duplicates(["model", "condition", "knockdown"])
 per = pd.concat([base, feat[feat.model != "ridge:pca"]], ignore_index=True)
 summary = summarize(per)
 
+# Display names for the models, in table order
 pretty = {
     "zero": "Zero", "mean": "Mean", "ridge_pca": "Linear (PCA)", "knn_pca": "kNN (PCA)",
     "ridge:expr": "Ridge: expression",
@@ -51,6 +53,10 @@ order = [m for m in pretty if m in set(summary.model)]
 
 # ---- main tables (LaTeX): pearson_all, pearson_resid, skill per condition
 def latex_table(summary, path):
+    """Write a LaTeX table of r, residual r and MSE skill per condition for each model in `order`.
+
+    The best value in each column is set in bold.
+    """
     rows = []
     for m in order:
         r = [pretty[m]]
@@ -72,6 +78,7 @@ def latex_table(summary, path):
 
 
 latex_table(summary, TABLES / "main_table.tex")
+# Same table restricted to strong knockdowns (>= 100 genes changed)
 strength_of = pd.concat([pd.read_csv(PROC / f"perts_{c}.csv")[["index", "n_downstream"]] for c in CONDITIONS])
 strong_ids = set(strength_of[strength_of.n_downstream >= 100]["index"])
 summary_strong = summarize(per[per.knockdown.isin(strong_ids)])
@@ -155,6 +162,7 @@ strat.to_csv(TABLES / "by_strength.csv")
 print(strat.to_string())
 fig.savefig(FIGS / "fig_strength.png", dpi=200)
 
+# Print tables and significance results
 print(open(TABLES / "main_table.tex").read())
 print(open(TABLES / "main_table_strong.tex").read())
 print(sig.sort_values(["condition", "mean_skill"], ascending=[True, False]).round(4).to_string(index=False))

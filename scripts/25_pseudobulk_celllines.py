@@ -39,10 +39,12 @@ def obs_column(h, name):
 
 
 def var_ids(h):
+    """Return the var (gene) index of an open h5ad file as strings."""
     idx = h["var"].attrs["_index"]
     return h["var"][idx].asstr()[:]
 
 
+# Pseudobulk each cell line in blocks of cells, resuming from a checkpoint
 for line in sys.argv[1:] or ["jurkat", "hepg2"]:
     if (OUT / f"{line}_pseudobulk.npz").exists():
         print(f"{line}: already done", flush=True)
@@ -69,6 +71,7 @@ for line in sys.argv[1:] or ["jurkat", "hepg2"]:
             if (s // BLOCK_ROWS) % 10 == 0:
                 np.savez(part, sums=sums, next_row=e)
                 print(f"{line}: {e:,}/{n:,} cells ({time.time() - t0:.0f}s)", flush=True)
+        # Average per guide target and save
         counts = np.bincount(codes, minlength=len(cats))
         np.savez_compressed(OUT / f"{line}_pseudobulk.npz", X=(sums / np.maximum(counts, 1)[:, None]).astype(np.float32),
                             names=cats.astype(str), var_ids=var_ids(h).astype(str), n_cells=counts)

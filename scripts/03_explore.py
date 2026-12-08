@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from tcellpert.config import PROC, RESULTS, FIGS, CONDITIONS
 
 FIGS.mkdir(parents=True, exist_ok=True)
+# Load readout genes, filter funnel and per-condition effect matrices
 readout = pd.read_csv(PROC / "readout_genes.csv")["col"].to_numpy()
 funnel = pd.read_csv(RESULTS / "filter_funnel.csv")
 data = {}
@@ -27,11 +28,13 @@ for c in CONDITIONS:
 
 
 def rowcorr(a, b):
+    """Row-wise Pearson correlation between matching rows of two 2D arrays."""
     a = a - a.mean(1, keepdims=True)
     b = b - b.mean(1, keepdims=True)
     return (a * b).sum(1) / np.sqrt((a ** 2).sum(1) * (b ** 2).sum(1) + 1e-12)
 
 
+# Panel 1: distribution of knockdown effect sizes
 fig, ax = plt.subplots(1, 3, figsize=(15, 4))
 for c in CONDITIONS:
     ax[0].hist(np.log10(data[c][0].n_downstream), bins=40, histtype="step", lw=1.5, label=c)
@@ -61,6 +64,7 @@ ax[2].set(ylabel="Pearson r (readout genes)", title="Knockdown vs mean of all ot
 fig.tight_layout()
 fig.savefig(FIGS / "data_overview.png", dpi=150)
 
+# Write the markdown summary
 lines = ["# Data summary", "", "## Filter funnel", "", funnel.to_markdown(index=False), "",
          "## Matrices", "", "| Condition | Knockdowns | Readout genes | Median genes changed |", "|---|---|---|---|"]
 for c in CONDITIONS:

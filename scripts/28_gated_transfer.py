@@ -63,6 +63,7 @@ ap.add_argument("--skillw", action="store_true", help="skill-weighted training o
 ap.add_argument("--skillw-pow", type=float, default=1.0, help="raise the skill weights to this power (0.5 = tempered)")
 args = ap.parse_args()
 
+# Base model sets, gate variants and output tag for each mode
 KNOW = ["go", "pathways", "llm"]
 EXTRA = ["k562"] + (KNOW if args.know else [])
 NEW_BASES = {f"{k}:{f}" for f in KNOW for k in ("cond", "pool")} if args.know else set()
@@ -91,6 +92,7 @@ if args.std:
     TAG += "_std"
     _base = pd.read_csv(PROC / "baseline_expression.csv").set_index("gene_id")
 
+# Models to report
 MAIN = ["mean", "expert_features_all", "stack_k562", "stack_k562_litfree", "gate_const", "gate_kd",
         "gate_full", "gate_full_noise", "gate_full_noise_litfree"]
 if args.joint:
@@ -164,6 +166,14 @@ def run_fold(datas, targets, k, tag):
 
 
 def checkpointed(datas, targets, k, tag, split=None):
+    """Run one fold with run_fold, caching the result as a pickle and reloading it if present.
+
+    Args:
+        split: if given, added as a column to every output table.
+
+    Returns:
+        The run_fold output tuple.
+    """
     ck = CKPT / f"gated{TAG}{tag}_fold{k}.pkl"
     if ck.exists():
         print(f"{tag} fold {k} loaded from checkpoint", flush=True)
@@ -178,6 +188,7 @@ def checkpointed(datas, targets, k, tag, split=None):
     return out
 
 
+# Run all folds: standard CV, or train on one donor half and score on the other
 results = []
 if not args.donor:
     datas = {c: load_condition(c) for c in CONDITIONS}
@@ -209,6 +220,7 @@ else:
                 results.append(checkpointed(datas, targets, k, f"_donor_{trh}__{teh}", split=f"{trh}->{teh}"))
     prefix = "gated" + TAG + "_donor"
 
+# Concatenate folds, write outputs and print the summary
 per, sets, coefs, gates = (pd.concat([r[i] for r in results], ignore_index=True) for i in range(4))
 per.to_csv(METRICS / f"{prefix}_per_knockdown.csv.gz", index=False)
 sets.to_csv(METRICS / f"{prefix}_setmetrics_per_knockdown.csv.gz", index=False)

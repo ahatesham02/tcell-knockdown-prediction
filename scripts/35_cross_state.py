@@ -67,6 +67,7 @@ TASKS = [(t, [s]) for t in CONDITIONS for s in CONDITIONS if s != t] + \
 
 
 def ridge(Xtr, R, Xte):
+    """Standardize and clip features, fit RidgeCV on training rows, and predict test rows."""
     sc = StandardScaler().fit(Xtr)
     m = RidgeCV(alphas=ALPHAS).fit(np.clip(sc.transform(Xtr), -5, 5), R)
     return m.predict(np.clip(sc.transform(Xte), -5, 5))
@@ -87,10 +88,16 @@ def diag_fit(Xs, R, lam=1.0):
 
 
 def ridge_raw(Xtr, R, Xte):
+    """RidgeCV on unscaled inputs with a wider penalty grid; returns predictions for Xte."""
     return RidgeCV(alphas=np.logspace(-1, 6, 15)).fit(Xtr, R).predict(Xte)
 
 
 def _svd_fit(Z, R):
+    """Center Z and R and take the thin SVD of Z.
+
+    Returns:
+        (Z mean, R mean, singular values, Vt, U^T (R - R mean)), enough to solve ridge for any penalty.
+    """
     zm, rm = Z.mean(0), R.mean(0)
     U, s, Vt = np.linalg.svd(Z - zm, full_matrices=False)
     return zm, rm, s, Vt, U.T @ (R - rm)
@@ -127,6 +134,7 @@ def fit_gate(Z, S, F, R, wts, lam=1e-3):
     n = len(Z)
 
     def f(theta):
+        """Weighted gate loss plus L2 penalty on a, and its gradient with respect to theta = (a, c)."""
         a, c = theta[:-1], theta[-1]
         g = 1 / (1 + np.exp(-(Z @ a + c)))
         loss = (wts * (g * g * dd - 2 * g * de)).sum() / n + lam * (a @ a)
@@ -146,6 +154,27 @@ def gate_inputs(srcmeta, S, F):
 
 
 def run_task(target, sources, Y, Ysrc_full, Ysrc, perts, tpos, Yeval, srcmeta, feats, folds, split=""):
+    """Same-donor evaluation of one transfer task over the gene folds.
+
+    Base experts (source PCA ridge "src", cross-state expert A "xstate", one ridge per gene
+    feature) give inner out-of-fold predictions, which fit the convex stacking weights and the
+    gate between expert A and the feature stack.
+
+    Args:
+        target, sources: target state and list of source states.
+        Y: training targets (readout genes), one row per knockdown.
+        Ysrc_full, Ysrc: per source state, effects on all genes and on readout genes.
+        perts: knockdown table aligned to the rows.
+        tpos: readout column of each knockdown's target gene (-1 if none).
+        Yeval: targets used for scoring (differs from Y in donor mode).
+        srcmeta: gate descriptors of the source measurement.
+        feats: feature name -> (feature matrix, has-feature mask).
+        folds: gene fold of each row.
+        split: label stored in the output.
+
+    Returns:
+        Per-knockdown metrics for every model and fold.
+    """
     rec = []
     for k in range(N_FOLDS):
         tr, te = np.where(folds != k)[0], np.where(folds == k)[0]
@@ -153,6 +182,11 @@ def run_task(target, sources, Y, Ysrc_full, Ysrc, perts, tpos, Yeval, srcmeta, f
         R = Y[tr] - mu
 
         def bases(itr, ite):
+            """Fit all base experts on rows itr and predict rows ite.
+
+            Returns:
+                Dict of name -> prediction, as a deviation from the training mean.
+            """
             out = {}
             Zs_tr, Zs_te = [], []
             for X in Ysrc_full:
@@ -236,6 +270,12 @@ def run_task_aug(target, sources, XS, YT, perts, tpos, feats, folds, dirs, npc=3
     rec = []
 
     def bases(itr, ite):
+        """Fit experts once on the stacked training directions of genes itr and predict genes ite.
+
+        Returns:
+            Dict mapping each direction (a, b) to name -> prediction, expressed as a deviation
+            from the pair-b training mean.
+        """
         Xtr = [np.vstack([XS[c][s][itr] for c, _ in dirs]) for s in range(S)]
         Ytr = np.vstack([YT[d][itr] for _, d in dirs])
         grp, m = np.tile(itr, nd), Ytr.mean(0)
@@ -324,6 +364,7 @@ def run_task_aug(target, sources, XS, YT, perts, tpos, feats, folds, dirs, npc=3
     return pd.concat(rec, ignore_index=True)
 
 
+# Load conditions and, for the donor modes, the disjoint donor splits
 fold_of = load_folds()
 D = {c: load_condition(c) for c in CONDITIONS}
 pos = {c: pd.Series(range(len(D[c].perts)), index=D[c].perts.target_contrast) for c in CONDITIONS}
@@ -340,6 +381,7 @@ if HALVES:
             splits.append((p, q))
     directions = [(a, b) for a, b in splits] + [(b, a) for a, b in splits]
 
+# Run every transfer task
 results = []
 for target, sources in TASKS:
     if args.only and args.only != f"{target}:{'+'.join(sources)}":
@@ -354,6 +396,7 @@ for target, sources in TASKS:
     perts = D[target].perts.iloc[it].reset_index(drop=True)
     tpos = D[target].target_readout_pos()[it]
     folds = perts.target_contrast.map(fold_of).to_numpy()
+    # Gate descriptors of the source measurement (four-donor scalars)
     meta = []
     for s_, ii in zip(sources, isrc):
         sp = D[s_].perts.iloc[ii]
@@ -422,6 +465,7 @@ for target, sources in TASKS:
     print(f"{'+'.join(sources):>16} -> {target:9s} n={len(common):4d} ({time.time() - t0:.0f}s)  " +
           "  ".join(f"{m} {s[m]:+.1f}" for m in ["features", "src", "xstate", "stack", "gated"]), flush=True)
 
+# Combine tasks, then write metrics, noise ceiling and summary
 per = pd.concat(results, ignore_index=True)
 tag = "_donor" if args.donor else ("_crosshalf" if args.crosshalf else "")
 if args.noaug:

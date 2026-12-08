@@ -1,9 +1,14 @@
+"""Tests for the feature-based models on the synthetic dataset."""
 import numpy as np
 
 from synthetic import write_synthetic
 
 
 def _load(tmp_path, monkeypatch):
+    """Point the package at tmp_path, reload config-dependent modules and write synthetic data.
+
+    Returns the reloaded (tcellpert.io, tcellpert.models) modules.
+    """
     monkeypatch.setenv("CAP6545_DATA", str(tmp_path))
     import importlib
     import tcellpert.config as config
@@ -17,6 +22,7 @@ def _load(tmp_path, monkeypatch):
 
 
 def test_feature_models_recover_signal(tmp_path, monkeypatch):
+    """Ridge and MLP feature models on PCA features beat the mean baseline (skill > 0.05)."""
     io, models = _load(tmp_path, monkeypatch)
     from tcellpert.metrics import evaluate
     data = io.load_condition("Rest")
@@ -33,6 +39,7 @@ def test_feature_models_recover_signal(tmp_path, monkeypatch):
 
 
 def test_missing_features_fall_back_to_mean(tmp_path, monkeypatch):
+    """Knockdowns with no features are predicted as the training mean."""
     io, models = _load(tmp_path, monkeypatch)
     data = io.load_condition("Rest")
     train = data.subset(np.arange(100))
@@ -43,6 +50,7 @@ def test_missing_features_fall_back_to_mean(tmp_path, monkeypatch):
 
 
 def test_bilinear_model_recovers_signal(tmp_path, monkeypatch):
+    """The bilinear model with PCA target and readout features beats the mean baseline."""
     io, models = _load(tmp_path, monkeypatch)
     from tcellpert.metrics import evaluate
     data = io.load_condition("Rest")
@@ -56,6 +64,7 @@ def test_bilinear_model_recovers_signal(tmp_path, monkeypatch):
 
 
 def test_network_neighbors_uses_graph(tmp_path, monkeypatch):
+    """NetworkNeighbors fits on a correlation-derived graph and returns the right shape."""
     io, models = _load(tmp_path, monkeypatch)
     import scipy.sparse as sp
     data = io.load_condition("Rest")

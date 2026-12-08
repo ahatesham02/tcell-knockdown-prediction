@@ -28,7 +28,10 @@ MAX_SEQ_LEN = 1200
 
 
 class _Layer(nn.Module):
+    """Post-norm transformer encoder layer with fused QKV projection and a ReLU feed-forward block."""
+
     def __init__(self, d, nhead, d_hid):
+        """Create the attention and feed-forward weights for model width d and FFN width d_hid."""
         super().__init__()
         self.nhead = nhead
         self.Wqkv = nn.Linear(d, 3 * d)
@@ -37,9 +40,11 @@ class _Layer(nn.Module):
         self.norm1, self.norm2 = nn.LayerNorm(d), nn.LayerNorm(d)
 
     def forward(self, x, key_padding_mask=None):
+        """Apply one layer to x of shape (batch, seq, d); key_padding_mask is True at padded positions."""
         b, n, d = x.shape
         qkv = self.Wqkv(x).view(b, n, 3, self.nhead, d // self.nhead)
         q, k, v = qkv.unbind(2)  # (b, n, h, dh)
+        # SDPA boolean masks mark positions that may be attended, so invert the padding mask
         mask = None if key_padding_mask is None else ~key_padding_mask[:, None, None, :]
         a = F.scaled_dot_product_attention(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2),
                                            attn_mask=mask)
@@ -48,7 +53,10 @@ class _Layer(nn.Module):
 
 
 class ScGPT(nn.Module):
+    """Inference-only re-implementation of the scGPT TransformerModel with its expression decoder."""
+
     def __init__(self, n_tokens, d=512, nhead=8, d_hid=512, nlayers=12):
+        """Build gene and value encoders, nlayers transformer layers and the expression decoder."""
         super().__init__()
         self.embedding = nn.Embedding(n_tokens, d)
         self.enc_norm = nn.LayerNorm(d)
@@ -58,9 +66,19 @@ class ScGPT(nn.Module):
                                  nn.Linear(d, 1))
 
     def gene_tokens(self, ids):
+        """Context-free gene embeddings (GeneEncoder output) for token ids."""
         return self.enc_norm(self.embedding(ids))
 
     def forward(self, ids, values, key_padding_mask=None):
+        """Encode a batch of gene sequences.
+
+        Args:
+            ids: (batch, seq) gene token ids.
+            values: (batch, seq) binned expression values (MASK_VALUE for masked genes).
+            key_padding_mask: optional (batch, seq) bool, True at padded positions.
+        Returns:
+            (hidden states (batch, seq, d), predicted expression bins (batch, seq)).
+        """
         v = values.clamp(max=512)[..., None]
         x = self.gene_tokens(ids) + self.v_norm(self.v2(F.relu(self.v1(v))))
         for layer in self.layers:
@@ -69,6 +87,10 @@ class ScGPT(nn.Module):
 
 
 def load_scgpt(model_dir, device="cpu"):
+    """Load the released scGPT checkpoint from model_dir into ScGPT.
+
+    Renames the original state-dict keys to this module's names. Returns (model in eval mode, vocab dict).
+    """
     args = json.load(open(model_dir / "args.json"))
     vocab = json.load(open(model_dir / "vocab.json"))
     sd = torch.load(model_dir / "best_model.pt", map_location="cpu", weights_only=False)
@@ -110,7 +132,7 @@ def masked_value_r(model, cls_id, ids, bins, n_trials=10, frac=0.25, seed=0):
         g = np.r_[cls_id, ids[pick]]
         v = np.r_[0.0, bins[pick]].astype(np.float32)
         m = np.r_[False, rng.random(len(pick)) < frac]
-        vin = v.copy(); vin[m] = MASK_VALUE
+        vin = v.copy(); vin[m] = MASK_VALUE  # position 0 is the CLS token and is never masked
         _, out = model(torch.tensor(g)[None].to(dev), torch.tensor(vin)[None].to(dev))
         true.append(v[m]); pred.append(out[0].cpu().numpy()[m])
     return float(np.corrcoef(np.concatenate(true), np.concatenate(pred))[0, 1])

@@ -60,6 +60,10 @@ class ConditionData:
 
 
 def load_condition(cond, layer="lfc"):
+    """Load the processed knockdown table and effect matrix of one condition as ConditionData.
+
+    layer names the saved matrix (processed/<layer>_<cond>.npy), log fold change by default.
+    """
     perts = pd.read_csv(PROC / f"perts_{cond}.csv")
     Y_full = np.load(PROC / f"{layer}_{cond}.npy")
     readout = pd.read_csv(PROC / "readout_genes.csv")["col"].to_numpy()
@@ -91,7 +95,7 @@ def load_donor_halves():
             cols = pd.Series(np.arange(len(var_ids)), index=var_ids).reindex(genes.gene_id).to_numpy()
             X = np.nan_to_num(read_rows(m["layers/log_fc"], np.arange(len(obs))))
             full = np.zeros((len(obs), len(genes)), dtype=np.float32)
-            ok = ~np.isnan(cols)
+            ok = ~np.isnan(cols)  # genes.csv genes absent from this pair stay 0
             full[:, ok] = X[:, cols[ok].astype(int)]
             halves[p] = pd.DataFrame(full, index=obs)
     return halves

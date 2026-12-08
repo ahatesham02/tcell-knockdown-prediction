@@ -43,6 +43,7 @@ PAIRS = [("gate_full_noise", "stack_k562"), ("gate_full_noise_litfree", "stack_k
          ("gate_full_noise", "gate_full"), ("gate_full_noise", "gate_plain"), ("stack_k562", "stack_plain")]
 CL = {"Rest": "Rest", "Stim8hr": "8 h", "Stim48hr": "48 h"}
 
+# Load CV and donor-held-out results
 per = pd.read_csv(METRICS / f"{CVP}_per_knockdown.csv.gz")
 sets = pd.read_csv(METRICS / f"{CVP}_setmetrics_per_knockdown.csv.gz")
 gates = pd.read_csv(METRICS / f"{CVP}_gates.csv.gz")
@@ -51,6 +52,9 @@ donor = pd.read_csv(donor_path) if donor_path.exists() else None
 
 
 def _plain(path, cols):
+    """Load the earlier unweighted run's gate_full_noise and stack_k562 rows, renamed
+    gate_plain and stack_plain, keeping only those of `cols` that exist.
+    """
     old = pd.read_csv(path)
     old = old[old.model.isin(["gate_full_noise", "stack_k562"])]
     old["model"] = old.model.map({"gate_full_noise": "gate_plain", "stack_k562": "stack_plain"})
@@ -68,10 +72,12 @@ kd_gene = gates.drop_duplicates(["condition", "knockdown"]).set_index(["conditio
 
 
 def fold_mean(df, by_extra=()):
+    """Average skill_mse and pearson_resid within each fold (and any extra keys), then over folds, per model and condition."""
     keys = ["model", "condition", *by_extra, "fold"]
     return df.groupby(keys)[["skill_mse", "pearson_resid"]].mean().groupby(["model", "condition"]).mean()
 
 
+# Summary per subset (all, screened or not screened in K562) and for the donor setting
 per["has_k562"] = per.set_index(["condition", "knockdown"]).index.map(kd_gene).isin(in_k562)
 rows = []
 for subset, df in [("all", per), ("screened in K562", per[per.has_k562]), ("not screened in K562", per[~per.has_k562])]:
@@ -178,6 +184,7 @@ print("\n" + "\n".join(lines))
 
 # ---- figure
 fig, axes = plt.subplots(1, 3, figsize=(16, 4.6), gridspec_kw={"width_ratios": [3, 2, 2]})
+# Panel a: skill per model
 ax = axes[0]
 FM = ["expert_features_all", "stack_k562", "gate_kd", "gate_full", "gate_full_noise"]
 COL = ["#9e9e9e", "#4c72b0", "#a6c8e0", "#e3a35b", "#c44e52"]
@@ -196,6 +203,7 @@ ax.axhline(0, color="k", lw=0.6)
 ax.set_ylabel("MSE skill vs. mean (%)")
 ax.legend(frameon=False, fontsize=7.5, ncol=2)
 ax.set_title("a  Gated transfer vs. the current final model", fontsize=11, loc="left")
+# Panel b: gate by category
 ax = axes[1]
 fc = [c for c in cats if (g.category == c).any()]
 data = [g[g.category == c].gate.to_numpy() for c in fc]
@@ -204,6 +212,7 @@ ax.set_yticks(np.arange(1, len(fc) + 1), [f"{c} (n={len(d)})" for c, d in zip(fc
 ax.invert_yaxis()
 ax.set_xlabel("gate = weight on the K562 expert")
 ax.set_title("b  Gate (no T cell data) vs. category", fontsize=11, loc="left")
+# Panel c: gate coefficients
 ax = axes[2]
 cm = coef.drop(index="intercept").mean(axis=1).sort_values()
 ax.barh(np.arange(len(cm)), cm.to_numpy(), color=["#c44e52" if v > 0 else "#4c72b0" for v in cm])
@@ -220,6 +229,7 @@ ax.set_xlabel("gate coefficient (logit, per SD)")
 ax.set_title("c  What makes K562 trustworthy", fontsize=11, loc="left")
 fig.tight_layout()
 fig.savefig(FIGS / "fig_gated.png", dpi=200)
+# Copy table and figure into paper/
 paper = RESULTS.parent / "paper"
 shutil.copy(T / "gated.tex", paper / "tables" / "gated.tex")
 shutil.copy(FIGS / "fig_gated.png", paper / "figures" / "fig_gated.png")

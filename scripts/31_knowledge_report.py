@@ -50,9 +50,11 @@ donor = pd.read_csv(dpath) if dpath.exists() else None
 
 
 def fold_mean(df, extra=()):
+    """Average skill_mse and pearson_resid within each fold (and any extra keys), then over folds, per model and condition."""
     return df.groupby(["model", "condition", *extra, "fold"])[["skill_mse", "pearson_resid"]].mean().groupby(["model", "condition"]).mean()
 
 
+# Summary row per model: CV skill, residual r, ceiling share, discrimination, donor skill
 cv = fold_mean(per)
 sm = sets.groupby(["model", "condition", "fold"])[["discrimination", "de_overlap"]].mean().groupby(["model", "condition"]).mean()
 rk = pd.read_csv(T / "donor_reliability_per_knockdown.csv")
@@ -72,6 +74,7 @@ summary = pd.DataFrame(rows)
 summary.to_csv(T / "knowledge_summary.csv", index=False)
 print("\n2 x 2 comparison:\n" + summary.round(3).to_string(index=False))
 
+# Paired Wilcoxon tests between model pairs
 PAIRS = [("gate_know_ctx", "gate_full_noise"), ("gate_know", "gate_full_noise"), ("gate_ctx", "gate_full_noise"),
          ("stack_k562_know", "stack_k562"), ("gate_know_ctx", "stack_k562_know"), ("gate_ctx_litfree", "gate_full_noise_litfree")]
 tests = []
@@ -106,6 +109,7 @@ for m in [c.split(":", 1)[1] for c in gates.columns if c.startswith("gate:")]:
 auc = pd.DataFrame(auc)
 auc.to_csv(T / "knowledge_gate_auc.csv", index=False)
 print("\nGate vs category:\n" + auc.round(4).to_string(index=False))
+# Coefficients of the rewiring inputs
 coef = pd.read_csv(T / "gated_know_coefficients.csv")
 cc = coef[coef.model.isin(["gate_ctx", "gate_know_ctx"]) & coef.term.str.contains("shift|immune|n_sets")]
 cc = cc.groupby(["model", "term", "condition"]).coef.mean().unstack()[CONDITIONS]
@@ -127,6 +131,7 @@ print("\n".join(lines))
 
 # ---- figure
 fig, axes = plt.subplots(1, 3, figsize=(16, 4.4), gridspec_kw={"width_ratios": [2, 3, 2]})
+# Panel a: single knowledge features
 ax = axes[0]
 names = {"ridge:string": "STRING", "ridge:pathways": "Reactome + KEGG", "ridge:esmc_mid": "ESM C", "ridge:go": "GO",
          "ridge:llm": "Language model"}
@@ -136,6 +141,7 @@ ax.set_yticks(np.arange(len(sv)), [names[n] for n in sv.index])
 ax.invert_yaxis()
 ax.set_xlabel("MSE skill vs. mean (%), mean of states")
 ax.set_title("a  New knowledge features alone", fontsize=11, loc="left")
+# Panel b: stacks and gates with knowledge features or rewiring inputs
 ax = axes[1]
 M = ["stack_k562", "stack_k562_know", "gate_full_noise", "gate_ctx", "gate_know", "gate_know_ctx"]
 COL = ["#4c72b0", "#8fb0d9", "#c44e52", "#e3a35b", "#55a868", "#2d6a3e"]
@@ -151,6 +157,7 @@ ax.set_ylabel("MSE skill vs. mean (%)")
 ax.legend(frameon=False, fontsize=7.5, ncol=2, loc="upper left")
 ax.set_ylim(0, max(s[CONDITIONS].max()) * 1.35)
 ax.set_title("b  Knowledge features vs. rewiring inputs", fontsize=11, loc="left")
+# Panel c: gate AUC, shared vs rewired
 ax = axes[2]
 A = auc.set_index("model").reindex([m for m in ["gate_full_noise", "gate_ctx", "gate_know", "gate_know_ctx"]])
 ax.bar(np.arange(len(A)), A.auc_shared_vs_rewired, color=["#c44e52", "#e3a35b", "#55a868", "#2d6a3e"])
@@ -161,6 +168,7 @@ ax.set_ylabel("AUC, shared vs. rewired")
 ax.set_title("c  Can the gate spot rewiring?", fontsize=11, loc="left")
 fig.tight_layout()
 fig.savefig(FIGS / "fig_knowledge.png", dpi=200)
+# Copy table and figure into paper/
 paper = RESULTS.parent / "paper"
 shutil.copy(T / "knowledge.tex", paper / "tables" / "knowledge.tex")
 shutil.copy(FIGS / "fig_knowledge.png", paper / "figures" / "fig_knowledge.png")

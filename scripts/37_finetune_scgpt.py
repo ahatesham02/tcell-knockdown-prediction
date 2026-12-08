@@ -78,6 +78,10 @@ def layer_fwd(layer, x, attn_mask):
 
 
 def make_mask(L, B):
+    """Boolean attention mask for L context tokens followed by B knockdown tokens.
+
+    Every token sees the context; each knockdown token also sees itself.
+    """
     m = torch.zeros(L + B, L + B, dtype=torch.bool)
     m[:, :L] = True                                   # everyone sees the context
     m[torch.arange(L, L + B), torch.arange(L, L + B)] = True   # knockdown tokens see themselves
@@ -98,6 +102,7 @@ fold_of = load_folds()
 D = {c: load_condition(c) for c in CONDITIONS}
 NF = len(model.layers) - K
 
+# Run the frozen layers once per state and cache context and knockdown token states
 state = {}
 with torch.no_grad():
     for c in CONDITIONS:
@@ -115,6 +120,7 @@ with torch.no_grad():
         v_kd = torch.tensor(bins[kd_col], device=dev)
 
         def embed(ids, v):
+            """scGPT input embedding: gene token embedding plus the encoded expression bin value."""
             return model.gene_tokens(ids) + model.v_norm(model.v2(F.relu(model.v1(v.clamp(max=512)[..., None]))))
 
         L = len(ro_tok)
@@ -134,7 +140,14 @@ with torch.no_grad():
 
 # ---------------------------------------------------------------- model
 class FT(nn.Module):
+    """Trainable top scGPT layers with a low-rank, state-specific readout head.
+
+    The last K layers are copied and trained on cached frozen-layer states. A knockdown token's
+    output is decoded to readout-gene effects through a rank-limited map whose gene weights
+    are adjusted by the contextual readout-gene states.
+    """
     def __init__(self):
+        """Copy the top scGPT layers and set up the perturbation vector and decoder (output starts at zero)."""
         super().__init__()
         self.layers = nn.ModuleList([copy.deepcopy(l) for l in model.layers[NF:]])
         for p_ in self.layers.parameters():
@@ -150,6 +163,7 @@ class FT(nn.Module):
         self.ro_in = torch.tensor(ro_in, device=dev)
 
     def forward(self, c, idx):
+        """Predict readout effects (deviation from the training mean) for knockdown rows idx in state c."""
         st = state[c]
         L = st["H_ctx"].shape[0]
         x = torch.cat([st["H_ctx"], st["H_kd"][idx] + self.pert])[None]
@@ -163,17 +177,20 @@ class FT(nn.Module):
 
 
 def ridge(Xtr, R, Xte):
+    """Standardize and clip features, fit RidgeCV on training rows, and predict test rows."""
     sc = StandardScaler().fit(Xtr)
     return RidgeCV(alphas=np.logspace(0, 6, 13)).fit(np.clip(sc.transform(Xtr), -5, 5), R).predict(
         np.clip(sc.transform(Xte), -5, 5))
 
 
+# Train and evaluate one model per gene fold
 rec, oof = [], {c: np.zeros_like(state[c]["Y"]) for c in CONDITIONS}
 for k in args.folds:
     t0 = time.time()
     torch.manual_seed(args.seed + k)
     rng = np.random.RandomState(args.seed + k)
     split = {}
+    # Per state: train, validation and test genes, and skill weights
     for c in CONDITIONS:
         st = state[c]
         tr = np.where(st["folds"] != k)[0]
@@ -189,6 +206,7 @@ for k in args.folds:
         wt = 1 / np.maximum(base, np.quantile(base[tr], 0.05))
         split[c] = dict(tr=trh[~val], va=trh[val], te=te, mu=mu, R=torch.tensor(Rn, device=dev),
                         W=torch.tensor(M * wt[:, None] / M.sum(1, keepdims=True), device=dev))
+    # Model and optimizer (separate learning rates for head and transformer layers)
     net = FT().to(dev)
     heads = [p_ for n, p_ in net.named_parameters() if not n.startswith("layers.")]
     groups = [{"params": heads, "lr": args.lr_head}]
@@ -197,6 +215,7 @@ for k in args.folds:
     opt = torch.optim.AdamW(groups, weight_decay=args.wd)
 
     def val_loss():
+        """Skill-weighted squared error of the current network on the validation genes of all states."""
         net.eval()
         tot, n = 0.0, 0
         with torch.no_grad():
@@ -208,6 +227,7 @@ for k in args.folds:
                     n += len(idx)
         return tot / n
 
+    # Train with early stopping on the validation loss
     best, best_state, bad = val_loss(), copy.deepcopy(net.state_dict()), 0
     v0, best_ep = best, 0
     for ep in range(args.epochs):
@@ -239,6 +259,7 @@ for k in args.folds:
             Rv, Wv = split[c]["R"][va].cpu().numpy(), split[c]["W"][va].cpu().numpy()
             shrink[c] = float(np.clip((Wv * P * Rv).sum() / max((Wv * P * P).sum(), 1e-12), 0, 1))
     msg = [f"shrink " + ",".join(f"{shrink[c]:.2f}" for c in CONDITIONS)]
+    # Predict test genes and score them
     for c in CONDITIONS:
         st, sp = state[c], split[c]
         te = sp["te"]
@@ -269,6 +290,7 @@ for k in args.folds:
     print(f"fold {k} ({time.time() - t0:.0f}s, best epoch {best_ep}/{ep + 1}, val {best:.3f} vs mean {v0:.3f}, "
           f"{100 * (1 - best / v0):+.2f}% val skill, per knockdown): " + "  ".join(msg), flush=True)
 
+# Write per-knockdown metrics and out-of-fold predictions
 per = pd.concat(rec, ignore_index=True)
 tag = f"ft_scgpt_L{K}{args.tag}" + ("" if args.folds == list(range(N_FOLDS)) else "_folds" + "".join(map(str, args.folds)))
 per.to_csv(METRICS / f"{tag}_per_knockdown.csv.gz", index=False)

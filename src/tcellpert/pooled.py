@@ -33,6 +33,7 @@ ALPHAS = np.logspace(0, 6, 13)
 def skill_weights(R, tpos, q=0.05):
     """Per-knockdown weight 1 / (mean squared deviation from the mean over the readout genes, target excluded),
     floored at the q-quantile, so a weighted squared error equals the per-knockdown MSE skill loss."""
+    # mask out each knockdown's own target gene among the readout genes
     M = np.ones(R.shape, dtype=bool)
     ok = tpos >= 0
     M[np.where(ok)[0], tpos[ok]] = False
@@ -44,6 +45,19 @@ class PooledData:
     """Rows of all conditions for one fold: features, residual targets, condition labels."""
 
     def __init__(self, datas, spec, idx_by_cond, weights_by_cond=None):
+        """Stack the training rows of every condition.
+
+        Args:
+            datas: dict cond -> ConditionData.
+            spec: feature spec passed to FeatureSource (fitted per condition).
+            idx_by_cond: dict cond -> training row indices for this fold.
+            weights_by_cond: optional dict cond -> per-knockdown weights (full length);
+                defaults to skill weights if SKILL_WEIGHTS, else ones.
+
+        Sets X (rows x d), R (rows x n_readout residuals from each condition's mean),
+        C (condition index), W (row weights) and groups (target gene id, for grouped CV).
+        Only knockdowns whose target has all features are kept.
+        """
         self.spec, self.conds = spec, list(datas)
         X, R, C, W, G = [], [], [], [], []
         self.means, self.sources = {}, {}
@@ -66,6 +80,7 @@ class PooledData:
         self.groups = np.concatenate(G)
 
     def features(self, cond, perts):
+        """Features and has-mask for `perts` using the condition's fitted FeatureSource."""
         return self.sources[cond].transform(perts)
 
 
@@ -93,10 +108,14 @@ def grouped_ridge(X, R, groups, alphas=ALPHAS, w=None, n_splits=5):
 
 
 class PooledRidge:
+    """Ridge fitted on rows from all conditions with alpha chosen by gene-grouped CV."""
+
     def __init__(self, weighted=None):
+        """weighted: use PooledData row weights (default follows SKILL_WEIGHTS)."""
         self.weighted = SKILL_WEIGHTS if weighted is None else weighted
 
     def fit(self, pd_):
+        """Standardise and clip features to +-5 SD, then fit grouped ridge on a PooledData; returns self."""
         self.pd = pd_
         self.scaler = StandardScaler().fit(pd_.X)
         Xs = np.clip(self.scaler.transform(pd_.X), -5, 5)
@@ -104,6 +123,7 @@ class PooledRidge:
         return self
 
     def predict(self, cond, perts):
+        """Return (n x n_readout) deviations from `cond`'s mean; zero where features are missing."""
         x, has = self.pd.features(cond, perts)
         out = np.zeros((len(perts), self.pd.R.shape[1]), dtype=np.float32)
         if has.any():
@@ -114,38 +134,58 @@ class PooledRidge:
 def stack_weights(oof_preds, R, row_w=None):
     """Non-negative weights w (one per base model) minimising sum_i row_w_i ||R_i - sum_m w_m P_mi||^2."""
     s = np.ones(len(R)) if row_w is None else np.sqrt(np.asarray(row_w, dtype=float))
+    # flatten each model's (rows x genes) predictions into one column of the NNLS design
     A = np.stack([(p * s[:, None]).ravel() for p in oof_preds], axis=1)
     w, _ = nnls(A, (R * s[:, None]).ravel())
     return w
 
 
 class _Net(nn.Module):
+    """Two-hidden-layer GELU MLP used by PooledMLP."""
+
     def __init__(self, d_in, d_out, hidden=512, dropout=0.3):
+        """Build layers d_in -> hidden -> hidden -> d_out with 0.1 input dropout."""
         super().__init__()
         self.net = nn.Sequential(nn.Dropout(0.1), nn.Linear(d_in, hidden), nn.GELU(), nn.Dropout(dropout),
                                  nn.Linear(hidden, hidden), nn.GELU(), nn.Dropout(dropout), nn.Linear(hidden, d_out))
 
     def forward(self, x):
+        """Map a (batch x d_in) tensor to (batch x d_out)."""
         return self.net(x)
 
 
 class PooledMLP:
+    """Multi-task MLP on [PCA gene features, condition one-hot] trained on all conditions."""
+
     def __init__(self, n_pca=256, n_seeds=3, max_epochs=300, patience=25, lr=1e-3, wd=1e-2):
+        """Set PCA width, ensemble size and optimisation / early-stopping settings."""
         self.n_pca, self.n_seeds, self.max_epochs, self.patience, self.lr, self.wd = n_pca, n_seeds, max_epochs, patience, lr, wd
 
     def _inputs(self, x, c):
+        """Build network inputs: scaled, clipped, PCA-reduced features plus condition one-hot.
+
+        Args:
+            x: (n x d) raw gene features.
+            c: (n,) integer condition indices into self.pd.conds.
+
+        Returns:
+            float32 tensor of shape (n x (k + n_conds)).
+        """
         z = self.pca.transform(np.clip(self.scaler.transform(x), -5, 5))
         z = z / self.z_scale
         onehot = np.eye(len(self.pd.conds))[c]
         return torch.tensor(np.hstack([z, onehot]), dtype=torch.float32)
 
     def fit(self, pd_):
+        """Fit the input transform and train n_seeds networks with weighted MSE and early stopping; returns self."""
         self.pd = pd_
         self.scaler = StandardScaler().fit(pd_.X)
         Xs = np.clip(self.scaler.transform(pd_.X), -5, 5)
         self.pca = PCA(n_components=min(self.n_pca, Xs.shape[1], Xs.shape[0] - 1), random_state=0).fit(Xs)
+        # rescale PCA scores to roughly unit SD so they are comparable to the one-hot columns
         self.z_scale = self.pca.transform(Xs).std(0).mean()
         Xt, Yt = self._inputs(pd_.X, pd_.C), torch.tensor(pd_.R)
+        # row weights normalised to mean 1 so the loss scale does not depend on the weighting
         Wt = torch.tensor(pd_.W / pd_.W.mean(), dtype=torch.float32)[:, None]
         torch.set_num_threads(8)
         self.nets = []
@@ -181,6 +221,7 @@ class PooledMLP:
         return self
 
     def predict(self, cond, perts):
+        """Return the ensemble-mean deviation from `cond`'s mean; zero where features are missing."""
         x, has = self.pd.features(cond, perts)
         out = np.zeros((len(perts), self.pd.R.shape[1]), dtype=np.float32)
         if has.any():

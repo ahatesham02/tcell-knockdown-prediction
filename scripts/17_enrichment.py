@@ -26,6 +26,7 @@ table = Path(sys.argv[1]) if len(sys.argv) > 1 else RESULTS / "tables" / "state_
 score_col = sys.argv[2] if len(sys.argv) > 2 else "rest_vs_stim_r_corrected"
 LIBS = ["GO_Biological_Process_2023", "KEGG_2021_Human", "Reactome_2022"]
 
+# Load per-gene scores and define the top 10% set
 d = pd.read_csv(table)
 if "reliable_both" in d.columns:
     d = d[d.reliable_both]
@@ -39,6 +40,7 @@ print(f"{len(universe)} testable knockdown genes; top 10%: {len(top)} (score < {
 
 
 def read_gmt(path):
+    """Read a GMT file into a dict of gene set name -> set of member gene symbols."""
     sets = {}
     for line in open(path):
         parts = line.rstrip("\n").split("\t")
@@ -47,6 +49,7 @@ def read_gmt(path):
 
 
 def bh(p):
+    """Benjamini-Hochberg FDR-adjusted p-values, returned in input order."""
     p = np.asarray(p)
     o = np.argsort(p)
     q = p[o] * len(p) / (np.arange(len(p)) + 1)
@@ -56,6 +59,7 @@ def bh(p):
     return out
 
 
+# Test every gene set of moderate size in each library
 rows = []
 for lib in LIBS:
     sets = read_gmt(RAW / "genesets" / f"{lib}.gmt")
@@ -75,6 +79,7 @@ for lib in LIBS:
     lr = pd.DataFrame(lib_rows)
     lr["fdr_rank"], lr["fdr_top10"] = bh(lr.p_rank), bh(lr.p_top10)
     rows.append(lr)
+# Write and print results
 res = pd.concat(rows).sort_values("p_rank")
 out = RESULTS / "tables" / f"enrichment_{table.stem}.csv"
 res.to_csv(out, index=False)

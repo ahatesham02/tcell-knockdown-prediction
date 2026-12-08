@@ -41,6 +41,11 @@ def convert_legacy_state_dict(sd):
 
 
 def load_esmc(weights_path, device="cpu"):
+    """Build ESM C 600M and load the legacy checkpoint at weights_path.
+
+    Rotary buffers may be missing (they are recomputed); any other mismatch raises RuntimeError.
+    Returns (model in eval mode, tokenizer).
+    """
     model = EsmcForMaskedLM(EsmcConfig(**ESMC_600M, attn_implementation="sdpa"))
     sd = convert_legacy_state_dict(torch.load(weights_path, map_location="cpu"))
     missing, unexpected = model.load_state_dict(sd, strict=False)
@@ -59,7 +64,7 @@ def masked_lm_accuracy(model, tokenizer, sequences, frac=0.15, seed=0):
     for s in sequences:
         ids = torch.tensor(tokenizer.encode(s[: MAX_LEN]))[None]
         pos = torch.rand(ids.shape[1], generator=g) < frac
-        pos[0] = pos[-1] = False
+        pos[0] = pos[-1] = False  # never mask BOS/EOS
         inp = ids.clone()
         inp[0, pos] = tokenizer.mask_token_id
         logits = model(input_ids=inp.to(dev)).logits[0].cpu()
@@ -87,6 +92,7 @@ def embed_sequence(model, tokenizer, seq, layers=(-1,)):
             hooks.append(blocks[l - 1].register_forward_hook(
                 lambda mod, i, o, l=l: captured.__setitem__(l, o[0] if isinstance(o, tuple) else o)))
     step = MAX_LEN // 2
+    # window starts every MAX_LEN // 2 residues so consecutive windows overlap by half
     starts = [0] if len(seq) <= MAX_LEN else list(range(0, len(seq) - step, step))
     acc = {l: torch.zeros(len(seq), model.config.hidden_size) for l in layers}
     cnt = torch.zeros(len(seq), 1)

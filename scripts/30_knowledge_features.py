@@ -40,6 +40,7 @@ N = len(genes)
 
 
 def read_gmt(path):
+    """Read a GMT file into a dict of gene set name -> list of member gene symbols."""
     sets = {}
     for line in open(path):
         parts = line.rstrip("\n").split("\t")
@@ -48,6 +49,13 @@ def read_gmt(path):
 
 
 def membership(libs, lo=5, hi=500):
+    """Sparse gene x gene-set membership matrix from the given Enrichr libraries.
+
+    Only sets with lo to hi members among genes.csv are kept (uses the global `pos` symbol index).
+
+    Returns:
+        (M, names): M of shape (n_genes, n_sets) and the kept set names.
+    """
     sets = {}
     for lib in libs:
         sets.update(read_gmt(RAW / "genesets" / f"{lib}.gmt"))
@@ -62,6 +70,7 @@ def membership(libs, lo=5, hi=500):
     return M, names
 
 
+# GO and pathway embeddings: TF-IDF on membership, then truncated SVD
 pos = {g: i for i, g in enumerate(genes.gene_name)}
 for fname, libs in [("go", ["GO_Biological_Process_2023"]), ("pathways", ["Reactome_2022", "KEGG_2021_Human"])]:
     M, names = membership(libs)
@@ -73,6 +82,15 @@ for fname, libs in [("go", ["GO_Biological_Process_2023"]), ("pathways", ["React
 
 # ---- language-model gene embedding (skipped when features/llm.npz exists)
 def llm_embedding(model="Qwen/Qwen2.5-1.5B-Instruct", batch=64):
+    """Embed every gene with a local causal language model and save features/llm.npz.
+
+    The last-token hidden state of a short gene prompt is averaged over the 2/3-depth and final
+    layers, standardized and reduced to 128 PCA components.
+
+    Args:
+        model: Hugging Face model id (must be cached locally).
+        batch: prompts per forward pass.
+    """
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
     tok = AutoTokenizer.from_pretrained(model, local_files_only=True)
@@ -101,6 +119,7 @@ else:
     llm_embedding()
 
 # ---- rewiring-aware gate inputs
+# Expression shift of each gene: T cell minus K562 expression percentile
 base = pd.read_csv(PROC / "baseline_expression.csv", index_col="gene_id").reindex(genes.gene_id)
 t_pct = base.mean(axis=1).rank(pct=True).to_numpy()
 _, k_ctrl = load_effects("k562")
@@ -109,11 +128,13 @@ k_pct = k.rank(pct=True).to_numpy().copy()
 k_pct[(k == 0).to_numpy()] = 0.0  # not measured in K562: treated as not expressed
 shift = t_pct - k_pct
 
+# partner_shift: mean shift over STRING neighbours
 A = sp.load_npz(PROC / "string_adj.npz").tocsr()
 A.data[:] = 1.0
 deg = np.asarray(A.sum(1)).ravel()
 partner_shift = np.where(deg > 0, (A @ shift) / np.maximum(deg, 1), np.nan)
 
+# pathway_shift, immune_frac and n_sets from gene set co-membership
 M, names = membership(["GO_Biological_Process_2023", "Reactome_2022", "KEGG_2021_Human"])
 C = (M @ M.T).tocsr()
 C.setdiag(0)
@@ -126,6 +147,7 @@ immune = re.compile(r"T cell|T-cell|TCR|lymphocyte|leukocyte|immune|interleukin|
 is_imm = np.array([bool(immune.search(n)) for n in names], dtype=float)
 n_sets = np.asarray(M.sum(1)).ravel()
 immune_frac = np.where(n_sets > 0, (M @ is_imm) / np.maximum(n_sets, 1), 0.0)
+# Collect, print and save
 ctx = pd.DataFrame({"partner_shift": partner_shift, "pathway_shift": pathway_shift,
                     "immune_frac": immune_frac, "n_sets": np.log1p(n_sets)}, index=genes.gene_id)
 print(f"{int(is_imm.sum())} of {len(names)} gene sets are immune / T cell sets")

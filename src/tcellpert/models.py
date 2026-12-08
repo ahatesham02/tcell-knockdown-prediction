@@ -37,6 +37,16 @@ _CACHE = {}
 
 
 def _static_table(name, cond):
+    """Load (and cache) a precomputed gene feature table.
+
+    Args:
+        name: feature source name, e.g. "esmc_mid", "scgpt_ctx", "string", "expr".
+        cond: T cell condition; used by condition-specific sources (scgpt_ctx, expr).
+
+    Returns:
+        DataFrame indexed by gene_id with one row of features per gene (rows with
+        missing values dropped for most sources).
+    """
     key = (name, cond)
     if key in _CACHE:
         return _CACHE[key]
@@ -64,11 +74,14 @@ class FeatureSource:
     """Concatenation of named gene features; 'pca' is fitted on the training fold."""
 
     def __init__(self, spec, cond, n_pca=50):
+        """Parse a "+"-joined feature spec for one condition; n_pca sets the 'pca' width."""
         self.names, self.cond, self.n_pca = spec.split("+"), cond, n_pca
 
     def fit(self, train):
+        """Fit the 'pca' gene embedding on the training knockdowns, if requested; returns self."""
         if "pca" in self.names:
             k = min(self.n_pca, len(train.Y_full) - 1)
+            # rows = measured genes, columns = training knockdowns
             emb = PCA(n_components=k, random_state=0).fit_transform(train.Y_full.T)
             genes = pd.read_csv(PROC / "genes.csv")
             self.pca_tab = pd.DataFrame(emb, index=genes.gene_id.to_numpy())
@@ -82,23 +95,38 @@ class FeatureSource:
             X = tab.reindex(perts.target_contrast.to_numpy()).to_numpy(dtype=np.float32)
             has &= ~np.isnan(X).any(1)
             blocks.append(X)
+        # missing features become 0; those rows are excluded via `has` by callers
         X = np.nan_to_num(np.hstack(blocks))
         return X, has
 
 
 class _MLP(nn.Module):
+    """Two-hidden-layer GELU MLP with input and hidden dropout."""
+
     def __init__(self, d_in, d_out, hidden, dropout):
+        """Build layers d_in -> hidden -> hidden -> d_out; input dropout is half of `dropout`."""
         super().__init__()
         self.net = nn.Sequential(nn.Dropout(dropout / 2), nn.Linear(d_in, hidden), nn.GELU(),
                                  nn.Dropout(dropout), nn.Linear(hidden, hidden), nn.GELU(),
                                  nn.Dropout(dropout), nn.Linear(hidden, d_out))
 
     def forward(self, x):
+        """Map a (batch x d_in) tensor to (batch x d_out)."""
         return self.net(x)
 
 
 def _train_mlp(X, Y, seed, hidden=512, dropout=0.3, lr=1e-3, wd=1e-2, max_epochs=400,
                patience=30, batch=128, val_frac=0.1):
+    """Train one _MLP with AdamW on MSE, early stopping on a random validation split.
+
+    Args:
+        X: (n x d) float32 features.
+        Y: (n x n_readout) float32 targets (deviations from the training mean).
+        seed: seed for the split, initialisation and batch order.
+
+    Returns:
+        The model in eval mode with the weights of the best validation epoch.
+    """
     g = torch.Generator().manual_seed(seed)
     n = len(X)
     perm = torch.randperm(n, generator=g).numpy()
@@ -121,6 +149,7 @@ def _train_mlp(X, Y, seed, hidden=512, dropout=0.3, lr=1e-3, wd=1e-2, max_epochs
         model.eval()
         with torch.no_grad():
             v = ((model(Xt[va]) - Yt[va]) ** 2).mean().item()
+        # keep the best weights; stop after `patience` epochs without improvement
         if v < best - 1e-6:
             best, best_state, bad = v, {k: t.clone() for k, t in model.state_dict().items()}, 0
         else:
@@ -133,23 +162,32 @@ def _train_mlp(X, Y, seed, hidden=512, dropout=0.3, lr=1e-3, wd=1e-2, max_epochs
 
 
 class _Linear:
+    """Minimal linear predictor X @ B + b0 with a scikit-learn style predict()."""
+
     def __init__(self, B, b0):
+        """Store coefficients B (d x n_out) and intercept b0 (n_out,)."""
         self.B, self.b0 = B, b0
 
     def predict(self, X):
+        """Return X @ B + b0."""
         return X @ self.B + self.b0
 
 
 class FeatureModel:
+    """Predict a knockdown's effect from features of its target gene (ridge or MLP)."""
+
     def __init__(self, spec, cond, regressor="ridge", n_seeds=3):
+        """spec: feature spec (e.g. "esmc_mid+scgpt_ctx"); regressor: "ridge" or "mlp"; n_seeds: MLP ensemble size."""
         self.source, self.regressor, self.n_seeds = FeatureSource(spec, cond), regressor, n_seeds
 
     CLIP = 5.0  # standardised features beyond +-5 SD are clipped (guards against outlier genes)
 
     def _scale(self, X):
+        """Standardise features with the fitted scaler and clip to +-CLIP."""
         return np.clip(self.scaler.transform(X), -self.CLIP, self.CLIP).astype(np.float32)
 
     def fit(self, train):
+        """Fit the regressor on training knockdowns that have features; returns self."""
         self.mean = train.Y.mean(0)
         self.source.fit(train)
         X, has = self.source.transform(train.perts)
@@ -157,6 +195,7 @@ class FeatureModel:
         Xs = self._scale(X[has])
         R = (train.Y[has] - self.mean).astype(np.float32)
         if self.regressor == "ridge" and SKILL_WEIGHTS:
+            # weighted ridge with alpha picked by gene-grouped CV (see pooled.grouped_ridge)
             from .pooled import grouped_ridge, skill_weights
             w = skill_weights(R, train.target_readout_pos()[has])
             B, b0, _ = grouped_ridge(Xs, R, train.perts.target_contrast.to_numpy()[has], w=w)
@@ -169,6 +208,7 @@ class FeatureModel:
         return self
 
     def predict(self, perts):
+        """Return (n x n_readout) predictions; knockdowns without features get the training mean."""
         X, has = self.source.transform(perts)
         out = np.tile(self.mean, (len(perts), 1)).astype(np.float32)
         if has.any():
@@ -198,14 +238,27 @@ class NetworkNeighbors:
     name = "string_nbr"
 
     def __init__(self, cond=None):
+        """Load the STRING adjacency matrix; `cond` is unused (kept for a uniform interface)."""
         import scipy.sparse as sp
         self.A = sp.load_npz(PROC / "string_adj.npz").tocsr()
         self.A2 = None
 
     def _neighbor_avg(self, cols, train_cols, R, exclude_self):
+        """Edge-weighted average of training residuals over each gene's STRING neighbours.
+
+        Args:
+            cols: gene indices (into the adjacency) of the knockdowns to predict.
+            train_cols: gene indices of the training knockdowns (rows of R).
+            R: (n_train x n_readout) training residuals.
+            exclude_self: zero the diagonal (cols == train_cols) for leave-one-out.
+
+        Returns:
+            (len(cols) x n_readout) averages and a mask of genes with any neighbour.
+        """
         W = self.A[cols][:, train_cols].toarray()
         if exclude_self:
             W[np.arange(len(cols)), np.arange(len(cols))] = 0.0
+        # genes with no trained 1-hop neighbour fall back to 2-hop weights (A @ A, built lazily)
         miss = W.sum(1) == 0
         if miss.any():
             if self.A2 is None:
@@ -221,15 +274,18 @@ class NetworkNeighbors:
         return out, has
 
     def fit(self, train):
+        """Store training residuals and fit the shrinkage alpha by leave-one-out least squares."""
         self.mean = train.Y.mean(0)
         self.train_cols = train.perts.target_col.to_numpy()
         self.R = (train.Y - self.mean).astype(np.float32)
         P, has = self._neighbor_avg(self.train_cols, self.train_cols, self.R, exclude_self=True)
         p, r = P[has].ravel(), self.R[has].ravel()
+        # one-parameter least squares r ~ alpha * p, clipped at 0
         self.alpha = float(max(0.0, (p @ r) / max(p @ p, 1e-12)))
         return self
 
     def predict(self, perts):
+        """Return mean + alpha * neighbour average; genes without neighbours get the mean."""
         cols = perts.target_col.to_numpy()
         P, has = self._neighbor_avg(cols, self.train_cols, self.R, exclude_self=False)
         out = np.tile(self.mean, (len(perts), 1)).astype(np.float32)
@@ -253,17 +309,20 @@ class BilinearModel:
     MUS = np.logspace(-2, 3, 11)
 
     def __init__(self, target_spec, readout_spec, cond, k_target=256, k_readout=64, seed=0):
+        """Set feature specs for target (f) and readout (g) genes and their PCA widths."""
         self.fsrc = FeatureSource(target_spec, cond)
         self.gsrc = FeatureSource(readout_spec, cond)
         self.k_target, self.k_readout, self.seed = k_target, k_readout, seed
 
     @staticmethod
     def _reduce(X, k):
+        """Standardise X and fit a k-component PCA (None if k >= d); returns (pca, X_standardised)."""
         X = StandardScaler().fit_transform(X)
         k = min(k, X.shape[0] - 1, X.shape[1])
         return PCA(n_components=k, random_state=0).fit(X) if k < X.shape[1] else None, X
 
     def _readout_features(self, train):
+        """Return the (n_readout x k) centred, PCA-reduced feature matrix G of the readout genes."""
         genes = pd.read_csv(PROC / "genes.csv")
         ro = pd.DataFrame({"target_contrast": genes.gene_id.to_numpy()[train.readout]})
         self.gsrc.fit(train)
@@ -277,12 +336,14 @@ class BilinearModel:
 
     @staticmethod
     def _solve(F, R, G, lam, mu):
+        """Closed-form two-sided ridge W for F (n x d_f), R (n x n_readout), G (n_readout x d_g)."""
         Uf, sf, Vft = np.linalg.svd(F, full_matrices=False)
         Ug, sg, Vgt = np.linalg.svd(G, full_matrices=False)
         core = (Uf.T @ R @ Ug) * np.outer(sf / (sf ** 2 + lam), sg / (sg ** 2 + mu))
         return Vft.T @ core @ Vgt  # (d_f x d_g)
 
     def fit(self, train):
+        """Reduce target features, build G, tune (lam, mu) on held-out targets, refit W; returns self."""
         self.mean = train.Y.mean(0)
         self.fsrc.fit(train)
         F, has = self.fsrc.transform(train.perts)
@@ -308,6 +369,7 @@ class BilinearModel:
         return self
 
     def predict(self, perts):
+        """Return mean + f(a)^T W G^T per knockdown; targets without features get the mean."""
         F, has = self.fsrc.transform(perts)
         out = np.tile(self.mean, (len(perts), 1)).astype(np.float32)
         if has.any():
