@@ -180,17 +180,27 @@ from the measured effect of the same knockdown in one or two other states. All m
 mean effect of the training knockdowns. For every test knockdown the column of the target gene itself is removed,
 because its own drop is trivial.
 
-\subsection{Gene feature models}
+\subsection{Pretrained models, gene features and baselines}
 Each kind of prior knowledge describes a gene from a different angle. The K562 effect is a direct measurement of the same
 knockdown, but in a cancer cell line with different wiring. STRING places the gene among its known interaction partners,
 so genes in the same complex or pathway get similar features. ESM~C sees only the protein sequence and therefore carries
 no literature knowledge, and scGPT learns gene representations from the expression of tens of millions of cells.
-ESM~C features are mean-pooled embeddings (layer 24 of 36) of the protein sequence from ESM~C 600M. scGPT features are
+
+We use the pretrained models as frozen feature extractors: each gene is represented by its embedding, and a ridge
+regression~\cite{hoerl1970ridge} trained on our knockdowns maps the embedding to the effect, which keeps the number of fitted parameters small for about 1,600 knockdowns per
+state. ESM~C features are mean-pooled embeddings (layer 24 of 36) of the protein sequence from ESM~C 600M. scGPT features are
 token embeddings and T cell contextual embeddings from our PyTorch re-implementation of the whole-human checkpoint.
 STRING features are a 128-dimensional spectral embedding of the network (combined score at least 400). K562 features are
-the first 128 principal components of the gene's K562 knockdown effect. Each feature set feeds a ridge
-regression~\cite{hoerl1970ridge} that predicts the deviation from the training mean, so a gene without features falls back
-to the mean. Baselines are the mean of training knockdowns and the linear PCA model of~\cite{ahlmanneltze2025linear}.
+the first 128 principal components of the gene's K562 knockdown effect. As extensions we fine-tuned the upper layers of ESM~C and scGPT together with a regression head, trained a graph neural
+network on literature-free features, and ran the released State model zero-shot for Jurkat cells, the T cell line
+closest to our data that it supports.
+
+We compare with simple baselines because recent benchmarks found that deep models rarely beat
+them~\cite{ahlmanneltze2025linear}. The main reference is the mean of the training knockdowns, which predicts the
+average effect for every knockdown. Because knockdowns share a large common response, this baseline is strong, and a
+model earns positive skill only by predicting what is specific to a knockdown. We also use the linear PCA model of~\cite{ahlmanneltze2025linear}. For cross-state transfer the
+baselines are expert B, which uses gene features and the K562 effect but no T cell measurement, and source PCA, a ridge
+map from 100 principal components of the source effect.
 
 \subsection{Gated cross-state model}
 For each ordered pair of states (six tasks) and for each state predicted from the other two (three tasks), the model
@@ -245,6 +255,19 @@ Differences between models are tested with paired Wilcoxon signed-rank tests on 
 genes recur across donor splits and transfer tasks, these tests are descriptive and their $p$-values should not be read
 as independent-replicate evidence.
 
+\begin{table*}[t]
+\centering
+\caption{Cross-state transfer without shared donor measurements. MSE skill (\%) with source effects from one donor pair and target
+effects (training and test) from the other; mean over five gene folds and six donor splits; $n$, knockdowns. Feat.\,+\,K562,
+expert B; source PCA, ridge on 100 source principal components; stack, convex stack of experts A and B. Noise ceiling, skill of the
+noise-free effect against the half-donor target, the limit set by measurement noise. Same donors, the gated model scored with four-donor
+estimates for both input and answer, which shares noise between them and is shown only to measure the inflation.}
+\label{tab:xs}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\input{tables/cross_state.tex}
+\end{table*}
+
 \subsection{Genes never screened in T cells and case study}
 Without any T cell measurement of the gene, we stack ridge models on all gene features. The \emph{K562 gated model} then
 uses the same gate, with transfer from the measured K562 effect as expert A and the other features as expert B. Its gate
@@ -268,19 +291,6 @@ gated model and of the K562 gated model, which uses no T cell data. Bottom, skil
 genes.}
 \label{fig:case}
 \end{figure*}
-
-\begin{table*}[t]
-\centering
-\caption{Cross-state transfer without shared donor measurements. MSE skill (\%) with source effects from one donor pair and target
-effects (training and test) from the other; mean over five gene folds and six donor splits; $n$, knockdowns. Feat.\,+\,K562,
-expert B; source PCA, ridge on 100 source principal components; stack, convex stack of experts A and B. Noise ceiling, skill of the
-noise-free effect against the half-donor target, the limit set by measurement noise. Same donors, the gated model scored with four-donor
-estimates for both input and answer, which shares noise between them and is shown only to measure the inflation.}
-\label{tab:xs}
-\scriptsize
-\setlength{\tabcolsep}{4pt}
-\input{tables/cross_state.tex}
-\end{table*}
 
 \section{Results}
 \subsection{Cross-state transfer}
