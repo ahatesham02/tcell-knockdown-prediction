@@ -58,3 +58,8 @@ paper/tables/main_table_strong.tex
 paper/tables/state_jurkat.tex
 paper/tables/string_ablation.tex
 scripts/_smoke24.py
+
+# outputs not used by the final report
+paper/tables/joint.tex
+paper/tables/knowledge.tex
+paper/refs.bib
