@@ -135,12 +135,17 @@ the genome-wide K562 Perturb-seq screen~\cite{replogle2022genome}, which covers 
 protein network~\cite{szklarczyk2023string}; protein language model embeddings from ESM~C~\cite{esmc2024}; and
 gene embeddings from scGPT~\cite{cui2024scgpt}.
 
-Three properties of the data shape every result below. First, knockdowns share a large common response: a typical
-knockdown correlates with the mean of all others at a median $r$ of 0.18 to 0.31, so predicting the average knockdown
-is already a strong baseline. Second, single effects are noisy. Two disjoint donor pairs agree at a median $r$ of only
-0.11 to 0.12 over all measured genes, and agreement rises with effect strength. Third, effects are mostly but not fully
-shared between states. Corrected for noise with independent donor pairs, the median correlation of a knockdown's effect
-at rest and after activation is 0.60. Between T cells and K562 it is only 0.29 to 0.33 (Figure~\ref{fig:data}).
+Three properties of the data shape every result below. To compare two effects we use the Pearson correlation
+coefficient $r$, computed over the readout genes between two vectors of log fold changes: $r=1$ means the same pattern
+of up- and down-regulated genes, $r=0$ means no relation. We report the median of $r$ over knockdowns. First,
+knockdowns share a large common response: a typical knockdown correlates with the mean of all other knockdowns at a
+median $r$ of 0.18 to 0.31, so predicting the average knockdown is already a strong baseline. Second, single effects
+are noisy. The same knockdown measured in two disjoint donor pairs agrees at a median $r$ of only 0.11 to 0.12, and
+agreement rises with effect strength. Third, effects are mostly but not fully shared between states. After correcting
+for this noise (dividing $r$ by $\sqrt{\rho_1\rho_2}$, where $\rho_1$ and $\rho_2$ are the reproducibilities of the two
+measurements across disjoint donor pairs), the median correlation
+of a knockdown's effect at rest and after activation is 0.60, while between T cells and the K562 cell line it is only
+0.29 to 0.33 (Figure~\ref{fig:data}).
 
 \begin{figure*}[t]
 \centering
