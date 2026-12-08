@@ -284,7 +284,7 @@ genes.}
 \end{figure*}
 
 \section{Results}
-\subsection{A measured effect in another state is a strong predictor}
+\subsection{Cross-state transfer}
 Table~\ref{tab:xs} and Figure~\ref{fig:xs} give the main result. With source and target from disjoint donors, gene
 features plus the K562 effect reach only $+1.5\%$ MSE skill on average over the nine tasks. A linear map from the measured
 source effect (source PCA) reaches $+6.2\%$, expert A $+7.4\%$ and the gated model $+7.6\%$ (range $+6.1\%$ to $+9.9\%$).
@@ -293,7 +293,6 @@ help more than one ($+9.1\%$ against $+6.8\%$), and 8\,h$\rightarrow$48\,h is th
 resting state is hardest, which fits the lower noise ceiling at rest: resting effects are weaker relative to their
 noise.
 
-\subsection{How to read a skill of 7.6\%}
 A skill of 7.6\% looks small next to the accuracies of 90\% or more that are common in classification, but the two are not
 comparable. MSE skill is the share of the error of the mean baseline that a model removes, and the mean baseline is
 already strong because knockdowns share a common response. More importantly, the target itself is noisy. Even the
@@ -306,7 +305,6 @@ reach $+21\%$ to $+35\%$ skill (mean $+27.7\%$), which would come close to the f
 that is noise shared between input and answer. A number of this size would therefore be a warning sign rather than a
 result, and any evaluation of transfer between conditions measured in the same donors or samples needs to separate them.
 
-\subsection{Where the gain comes from}
 Most of the improvement over source PCA comes from training expert A on all six donor pairings. Trained on a single
 pairing, expert A gives $+6.1\%$; trained on all six it gives $+7.4\%$, higher in every task by 0.7 to 2.1 points. The gate
 adds little on top: it beats expert A in seven of nine tasks by 0.14 to 0.24 points, ties in the two tasks
@@ -336,27 +334,27 @@ standardized inputs, mean over states and folds.}
 \label{fig:gated}
 \end{figure*}
 
-\subsection{Case study: which genes benefit from the measurement}
+\subsection{Which genes benefit from the measurement}
 On the rest$\rightarrow$48\,h task, cross-state transfer beats the model without T cell data for 63\% of knockdowns that
 change 30 to 300 genes, 72\% of those that change 300 to 1,000 and 84\% of those that change more (mean skill $+3.5\%$,
 $+8.0\%$ and $+14.0\%$ against $+1.3\%$, $+3.6\%$ and $+5.3\%$). The advantage therefore grows with effect strength, and
 for weak knockdowns it is often lost in noise. Figure~\ref{fig:case} shows four groups of genes.
 
-\subsubsection{Strong regulators that carry over} SAGA and Mediator subunits (SUPT20H, TADA1, SGF29, MED12) change 2,000
+The first group are strong regulators. SAGA and Mediator subunits (SUPT20H, TADA1, SGF29, MED12) change 2,000
 to 4,900 genes, and their rest and 48\,h effects agree (carry-over $r=0.48$ to $0.62$). Cross-state transfer reaches
 $+40\%$ to $+55\%$ skill, against $+5\%$ to $+25\%$ without T cell data. K562 already gives the general pattern of these
 general transcription regulators, and the T cell measurement gives the T cell version of it.
 
-\subsubsection{T cell signalling that features cannot describe} For AHR, PRKAR1A, SIK3 and TRAF3 the model without T cell
+The second group are T cell signalling genes. For AHR, PRKAR1A, SIK3 and TRAF3 the model without T cell
 data stays at the mean ($-1\%$ to $+1\%$), while cross-state transfer reaches $+25\%$ to $+29\%$. AHR, for example,
 has a documented role in human regulatory T-cell differentiation~\cite{gandhi2010ahr}, a context that its protein sequence, its network neighbours and its
 effect in a leukaemia line do not directly encode. These genes are the clearest case for measuring in T cells.
 
-\subsubsection{Core machinery that K562 already captures} Mitochondrial genes (ATP5PO, LRPPRC, MIPEP, TFAM) do the same
+In the third group, mitochondrial genes (ATP5PO, LRPPRC, MIPEP, TFAM) do the same
 job in every cell, so the K562 measurement already predicts them well ($+16\%$ to $+21\%$). The T cell measurement adds
 only a few points ($+24\%$ to $+28\%$).
 
-\subsubsection{Failures: effects that change with activation} For RAC2, MCAT, COPRS and SFXN1 the rest effect does not
+The fourth group shows where transfer fails. For RAC2, MCAT, COPRS and SFXN1 the rest effect does not
 predict the 48\,h effect (carry-over $r\approx0$), and cross-state transfer is worse than the mean ($-8\%$ to $-32\%$). For
 RAC2 the 48\,h effect replicates across donors ($r=0.23$), so this is a real change in the role of a Rho GTPase used during
 T cell activation. For MCAT and COPRS even the 48\,h effect barely replicates ($r\approx0.1$), so the target is mostly
@@ -382,7 +380,6 @@ whether they are wired the same way in T cells. The best model here stays below 
 
 \section{Comparison with alternative approaches}
 
-\subsection{Cross-state transfer against simpler models}
 Table~\ref{tab:metrics} compares five approaches on six metrics. The order is the same on every metric: the mean of
 training knockdowns, then gene features plus K562, then source PCA, and finally expert A and the gated model, which are
 almost level. Using the
@@ -397,7 +394,6 @@ matches the gated model on residual $r$, Pearson $\Delta$ top 20 and direction a
 skill and is slightly better on MSE top 20 (3.277 against 3.287). A simpler model, expert
 A trained on all donor pairings, would therefore give almost the same result.
 
-\subsection{Published perturbation models and gene representations}
 In the never-screened setting we compared the approaches proposed in the literature (Table~\ref{tab:never}). As in the
 2025 benchmark~\cite{ahlmanneltze2025linear}, linear PCA does not beat the mean, and ridge on scGPT embeddings adds little
 ($+0.16\%$ to $+0.28\%$). A graph neural network on literature-free features beats the mean but not ridge on ESM~C.
@@ -448,32 +444,19 @@ scGPT, fine-tuned & $+0.11$ & $+0.29$ & $+0.44$ & -- \\
 \end{table}
 
 \section{Discussion and conclusion}
-This study asked how far a knockdown's effect in primary T cells can be predicted, first from a measurement in another
-activation state and then from prior knowledge alone. Three findings stand out. A measurement of the same knockdown in a
-related state carries most of the predictable signal (7.6\% skill against a noise ceiling of 19.4\%), while gene representations and
-K562 reach far less. The way transfer is evaluated changes the answer by a factor of four, so the shared donors of
-multi-condition screens have to be kept apart. And the case study shows what the measurement buys: it matters most for
-T cell signalling genes whose role cannot be read from sequence, networks or a cell line, and it fails for knockdowns
-whose effect changes with activation. In practice, a screen could measure many genes in one state and a subset in
-others, and use transfer to fill in the rest, keeping in mind that rewired genes will be missed.
+A measurement of the same knockdown in another activation state carries most of the predictable signal in primary
+T cells (7.6\% skill against a noise ceiling of 19.4\%), while gene representations and K562 reach far less. How
+transfer is evaluated changes the answer by a factor of four, so the shared donors of multi-condition screens must be
+kept apart. The measurement matters most for T cell signalling genes whose role cannot be read from sequence, networks
+or a cell line, and it fails when activation rewires the effect. In practice, a screen could measure many genes in one
+state and a subset in others, and use transfer to fill in the rest.
 
-These results come with clear limitations. (i)~Donor-pair estimates exist only for knockdowns that change at least 30
-genes, so the cross-state results cover 522 to 701 knockdowns per task, all relatively strong, and are scored against
-noisy half-donor targets. Skill against noise-free targets could only be measured with a third independent donor group.
-(ii)~The gate adds 0.1 to 0.2 points over expert A and cannot detect rewired knockdowns, because it never sees the target
-state; predicting rewiring remains unsolved. (iii)~All models are linear apart from the graph network and the fine-tuned
-encoders, and non-linear experts trained on the single-cell data were not tried. (iv)~STRING's advantage depends on the
-literature and favours well-studied genes. (v)~State could only be run zero-shot in the cell-line setting its released
-models support, and fine-tuning was limited by one shared GPU to a small sweep for scGPT and one setting for ESM~C.
-(vi)~The 2,000 readout genes were selected by significance frequency across the full dataset before cross-validation;
-therefore held-out genes helped define the evaluated output set. Repeating the selection on the training knockdowns of
-each fold keeps 96.5\% to 97.2\% of the same genes, and the set is shared by all models, so we expect the effect on the
-comparisons to be small; a full rerun with fold-wise selection was not done. (vii)~All results come from one screen with four donors, so how well they generalize to other donors,
-cell types or stimulation protocols is unknown.
-
-Future work should test non-linear cross-state experts on the single-cell data, look for signals that predict which
-knockdowns are rewired by activation, and use screens in contexts closer to primary T cells, such as other primary
-immune cells, as the transfer source.
+The study has limitations. The cross-state results cover only relatively strong knockdowns (522 to 701 per task) and
+are scored against noisy half-donor targets. The gate adds little over expert A and cannot detect rewired knockdowns.
+Most models are linear, State was run only zero-shot and fine-tuning was limited by one shared GPU. The readout genes
+were chosen on the full dataset, although fold-wise selection keeps 96.5\% to 97.2\% of them. All results come from one
+screen with four donors. Future work should test non-linear cross-state experts, look for signals that predict
+rewiring, and use other primary immune cells as the transfer source.
 
 \section{Data availability}
 Processed differential expression data are available through the \href{https://virtualcellmodels.cziscience.com/dataset/genome-scale-tcell-perturb-seq}{CZI Virtual Cells Platform dataset page}~\cite{zhu2026perturbseq}
