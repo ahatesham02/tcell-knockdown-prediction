@@ -1,57 +1,59 @@
-%% CAP 6545 final report in the OUP General Template (oup-authoring-template v1.5, Overleaf)
-%% Template files: oup-authoring-template.cls, oup-plain.bst (copied from oup-authoring-template/)
-
-\documentclass[unnumsec,webpdf,contemporary,large]{oup-authoring-template}%
-
+% Report formatted after the Nucleic Acids Research (NAR) article style:
+% two columns, Times, numbered references in parentheses, NAR section headings and reference format.
+\documentclass[10pt,twocolumn]{article}
+\usepackage[letterpaper,top=0.68in,bottom=0.7in,left=0.65in,right=0.65in,columnsep=0.25in]{geometry}
+\usepackage{iftex}
+\ifXeTeX\usepackage{fontspec}\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]\else\usepackage{times}\fi
+\usepackage{amsmath,amssymb}
 \usepackage{booktabs}
+\usepackage{graphicx}
 \usepackage{placeins}
-\usepackage{tikz}
-\usetikzlibrary{arrows.meta}
-\definecolor{navy}{HTML}{1F3A5F}
-\definecolor{red}{HTML}{C0504D}
+\usepackage[hidelinks]{hyperref}
+\usepackage[round,numbers,sort&compress]{natbib}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{10pt plus 2pt minus 2pt}
 \graphicspath{{figures/}}
-\newcommand{\societylogo}{}
-\setcitestyle{numbers,round}
 
-\theoremstyle{thmstyleone}%
-\newtheorem{theorem}{Theorem}%
-\newtheorem{proposition}[theorem]{Proposition}%
-\theoremstyle{thmstyletwo}%
-\newtheorem{example}{Example}%
-\newtheorem{remark}{Remark}%
-\theoremstyle{thmstylethree}%
-\newtheorem{definition}{Definition}
+% NAR headings: level 1 bold capitals, level 2 bold sentence case, level 3 italic run-in
+\titleformat{\section}{\normalfont\bfseries\MakeUppercase}{}{0pt}{}
+\titleformat{\subsection}{\normalfont\bfseries}{}{0pt}{}
+\titleformat{\subsubsection}[runin]{\normalfont\itshape}{}{0pt}{}[.]
+\titlespacing*{\section}{0pt}{9pt plus 2pt}{4pt}
+\titlespacing*{\subsection}{0pt}{6pt plus 2pt}{2pt}
+\titlespacing*{\subsubsection}{0pt}{3pt}{0.5em}
 
-%% This is a course report, not a journal article: drop the volume/issue fields from the
-%% running heads and replace the publisher copyright line in the first-page footer.
-\usepackage{regexpatch}
-\makeatletter
-\xpatchcmd*{\ps@headings}{,\ Volume \@vol,\ Issue \@issue}{}{}{}
-\xpatchcmd*{\ps@headings}{, Volume \@vol, Issue \@issue}{}{}{}
-\xpatchcmd*{\ps@opening}{Copyright and licence statements to be updated by the publisher during production.}{Course report for CAP 6545, University of Central Florida. Not a journal publication.}{}{}
-\makeatother
-\pagestyle{headings}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small CAP 6545 Final Project}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\renewcommand{\figurename}{Figure}
+\renewcommand{\bibnumfmt}[1]{#1.}
+\setlength{\bibsep}{0pt}
 
 \begin{document}
 
-\journaltitle{CAP 6545 Final Project}
-\DOI{Code: \url{https://github.com/ahatesham02/tcell-knockdown-prediction}}
-\copyrightyear{2026}
-\pubyear{2026}
-\vol{}
-\issue{}
-\access{December 2026}
-\appnotes{Final report}
+\twocolumn[{%
+\begin{center}
+{\LARGE\bfseries Predicting gene knockdown effects in primary human T cells across activation states\par}
+\vspace{8pt}
+{\large Ahatesham Bhuiyan\par}
+\vspace{3pt}
+{\small Department of Computer Science, University of Central Florida, Orlando, FL, USA\par}
+\vspace{2pt}
+{\small CAP 6545 Machine Learning for Biomedical Data, final report, December 2026\par}
+\end{center}
+\vspace{4pt}
+\noindent\rule{\textwidth}{0.4pt}
+\vspace{2pt}
 
-\firstpage{1}
-
-\title[Knockdown effects across T cell activation states]{Predicting gene knockdown effects in primary human T cells across activation states}
-
-\author[1]{Ahatesham Bhuiyan}
-
-\address[1]{\orgdiv{Department of Computer Science}, \orgname{University of Central Florida}, \orgaddress{\state{Orlando, FL}, \country{USA}}}
-
-\abstract{Predicting the transcriptional effect of a gene knockdown could reduce the number of CRISPR screens needed in primary
+\noindent{\bfseries ABSTRACT}\\[2pt]
+{\bfseries
+Predicting the transcriptional effect of a gene knockdown could reduce the number of CRISPR screens needed in primary
 cells, which are hard to obtain. We study this on a genome-scale CRISPRi Perturb-seq screen of primary human CD4$^+$
 T cells at rest and after 8\,h and 48\,h of activation (4,903 knockdowns of 2,656 genes), released after every pretrained
 model we test. The main task is cross-state transfer: predicting a knockdown's effect in one activation state from its
@@ -62,20 +64,11 @@ taken from disjoint donors, the same model reaches 7.6\%, while measurement nois
 it improves on ridge regression on the source effect and is about five times better than gene features plus the K562
 effect, but most of the gain comes from training on all donor pairings rather than from the gate. A gene-level case
 study shows that transfer helps most for T cell signalling genes and fails when activation rewires the effect. For genes
-never screened in T cells, skill stays below 2\%.}
-
-\keywords{Perturb-seq, CRISPRi, CD4$^+$ T cells, perturbation prediction, transfer learning, evaluation}
-
-\maketitle
-
-\begin{figure}[t]
-\centering
-\resizebox{\columnwidth}{!}{\input{figures/fig_overview.tex}}
-\caption{Overview of the gated cross-state model. Expert A carries the measured effect of gene X over to the target
-state, gene by gene; expert B predicts the effect from prior knowledge alone; a gate decides, for each knockdown, how
-much to trust expert A.}
-\label{fig:overview}
-\end{figure}
+never screened in T cells, skill stays below 2\%.\par}
+\vspace{4pt}
+\noindent\rule{\textwidth}{0.4pt}
+\vspace{10pt}
+}]
 
 \section{Introduction}
 Knocking down one gene changes the expression of many others. Knowing these downstream effects helps to find drug
@@ -103,7 +96,7 @@ therefore useful in practice, because a screen in one state could stand in for o
 gene's effect is set by the gene and how much by the state of the cell. The screen was published in 2026, after every
 pretrained model used here was trained, so no model has seen it.
 
-Two sources of information are available for this prediction, and they fail in different ways (Figure~\ref{fig:overview}).
+Two sources of information are available for this prediction, and they fail in different ways.
 The measured effect of the gene in another state is specific to that gene and to T cells, but it is noisy and may be
 rewired by activation. Prior knowledge of the gene, such as its effect in the K562 cell line, its neighbours in a protein
 network or its embedding from a pretrained protein or single-cell model, is available for almost every gene and carries
@@ -221,7 +214,7 @@ to the mean. Baselines are the mean of training knockdowns and the linear PCA mo
 
 \subsection{Gated cross-state model}
 For each ordered pair of states (six tasks) and for each state predicted from the other two (three tasks), the model
-predicts the target-state deviation from the training mean with two experts and a gate (Figure~\ref{fig:overview}).
+predicts the target-state deviation from the training mean with two experts and a gate.
 The design follows from the three data properties above. Effects are largely shared between states, so copying the
 source effect is a strong start, but each readout gene carries over to a different degree, so expert A learns one
 coefficient per readout gene rather than one global scale. Single effects are noisy and some are rewired, so the

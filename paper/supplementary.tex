@@ -1,57 +1,65 @@
-%% CAP 6545 supplementary material in the OUP General Template (oup-authoring-template v1.5, Overleaf),
-%% two-column layout (template default); wide tables and figures span both columns.
-
-\documentclass[unnumsec,webpdf,contemporary,large]{oup-authoring-template}%
-
+% Supplementary material formatted after the Nucleic Acids Research (NAR) article style:
+% two columns, Times, numbered references in parentheses, NAR section headings and reference format.
+\documentclass[10pt,twocolumn]{article}
+\usepackage[letterpaper,top=0.6in,bottom=0.6in,left=0.6in,right=0.6in,columnsep=0.25in]{geometry}
+\usepackage{iftex}
+\ifXeTeX\usepackage{fontspec}\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]\else\usepackage{times}\fi
+\usepackage{amsmath,amssymb}
 \usepackage{booktabs}
+\usepackage{adjustbox}
+\usepackage{graphicx}
 \usepackage{placeins}
+\usepackage[hidelinks]{hyperref}
+\usepackage[round,numbers,sort&compress]{natbib}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{10pt plus 2pt minus 2pt}
 \graphicspath{{figures/}}
-\newcommand{\societylogo}{}
-\setcitestyle{numbers,square}
 
-\theoremstyle{thmstyleone}%
-\newtheorem{theorem}{Theorem}%
-\newtheorem{proposition}[theorem]{Proposition}%
-\theoremstyle{thmstyletwo}%
-\newtheorem{example}{Example}%
-\newtheorem{remark}{Remark}%
-\theoremstyle{thmstylethree}%
-\newtheorem{definition}{Definition}
+% NAR headings: level 1 bold capitals, level 2 bold sentence case, level 3 italic run-in
+\titleformat{\section}{\normalfont\bfseries\MakeUppercase}{}{0pt}{}
+\titleformat{\subsection}{\normalfont\bfseries}{}{0pt}{}
+\titleformat{\subsubsection}[runin]{\normalfont\itshape}{}{0pt}{}[.]
+\titlespacing*{\section}{0pt}{9pt plus 2pt}{4pt}
+\titlespacing*{\subsection}{0pt}{6pt plus 2pt}{2pt}
+\titlespacing*{\subsubsection}{0pt}{3pt}{0.5em}
 
-%% Course report, not a journal article: drop volume/issue from the running heads and
-%% replace the publisher copyright line in the first-page footer.
-\usepackage{regexpatch}
-\makeatletter
-\xpatchcmd*{\ps@headings}{,\ Volume \@vol,\ Issue \@issue}{}{}{}
-\xpatchcmd*{\ps@headings}{, Volume \@vol, Issue \@issue}{}{}{}
-\xpatchcmd*{\ps@opening}{Copyright and licence statements to be updated by the publisher during production.}{Course report for CAP 6545, University of Central Florida. Not a journal publication.}{}{}
-\makeatother
-\pagestyle{headings}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small CAP 6545 Final Project}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\renewcommand{\figurename}{Figure}
+\renewcommand{\bibnumfmt}[1]{#1.}
+\setlength{\bibsep}{0pt}
 
 \begin{document}
 
-\journaltitle{CAP 6545 Final Project}
-\DOI{Code: \url{https://github.com/ahatesham02/tcell-knockdown-prediction}}
-\copyrightyear{2026}
-\pubyear{2026}
-\vol{}
-\issue{}
-\access{December 2026}
-\appnotes{Supplementary material}
+\twocolumn[{%
+\begin{center}
+{\LARGE\bfseries Supplementary material\par}
+\vspace{4pt}
+{\large\bfseries Predicting gene knockdown effects in primary human T cells across activation states\par}
+\vspace{8pt}
+{\large Ahatesham Bhuiyan\par}
+\vspace{3pt}
+{\small Department of Computer Science, University of Central Florida, Orlando, FL, USA\par}
+\vspace{2pt}
+{\small CAP 6545 Machine Learning for Biomedical Data, final report, December 2026\par}
+\end{center}
+\vspace{4pt}
+\noindent\rule{\textwidth}{0.4pt}
+\vspace{2pt}
 
-\firstpage{1}
-
-\title[Supplementary material]{Supplementary material: Predicting gene knockdown effects in primary human T cells across activation states}
-
-\author[1]{Ahatesham Bhuiyan}
-
-\address[1]{\orgdiv{Department of Computer Science}, \orgname{University of Central Florida}, \orgaddress{\state{Orlando, FL}, \country{USA}}}
-
-\abstract{This supplement gives the full methods and all additional results behind the main report, \textit{Predicting gene knockdown effects in primary human T cells across activation states}. The introduction, related work and discussion are in the main report and are not repeated here. Sections follow the order of the analysis: data, methods, and then results for cross-state transfer, genes never screened in T cells, noise ceilings, comparisons with cell lines, and the extensions that did not help.}
-
-\keywords{Perturb-seq, CRISPRi, CD4$^+$ T cells, perturbation prediction, transfer learning, evaluation}
-
-\maketitle
+\noindent{\bfseries ABOUT THIS SUPPLEMENT}\\[2pt]
+{This supplement gives the full methods and all additional results behind the main report, \textit{Predicting gene knockdown effects in primary human T cells across activation states}. The introduction, related work and discussion are in the main report and are not repeated here. Sections follow the order of the analysis: data, methods, and then results for cross-state transfer, genes never screened in T cells, noise ceilings, comparisons with cell lines, and the extensions that did not help.\par}
+\vspace{4pt}
+\noindent\rule{\textwidth}{0.4pt}
+\vspace{10pt}
+}]
 
 \section{Data}
 \label{sec:data}
@@ -72,6 +80,7 @@ all three conditions.
 \centering
 \caption{Knockdowns remaining after each filter.}
 \label{tab:funnel}
+\begin{adjustbox}{max width=\columnwidth}
 \begin{tabular}{lrrrr}
 \toprule
 Filter & Rest & Stim 8\,h & Stim 48\,h & Unique genes \\
@@ -82,6 +91,7 @@ No off-target flags & 6,029 & 6,264 & 6,388 & 7,194 \\
 $\geq$10 downstream genes & 1,571 & 1,674 & 1,658 & 2,656 \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 \textbf{Prediction target.} For each knockdown we predict the log$_2$ fold change of the
@@ -554,7 +564,9 @@ donor halves (top 12 of 44 with $r_\mathrm{corr}<0.3$). $r$ (cross-half): rest e
 donor pair vs.\ stimulated effect from the other.}
 \label{tab:state}
 \small
+\begin{adjustbox}{max width=\columnwidth}
 \input{tables/state_specific_top.tex}
+\end{adjustbox}
 \end{table}
 
 \begin{table}[t]\footnotesize\setlength{\tabcolsep}{4pt}
@@ -610,13 +622,15 @@ knockdowns reproducible in both measurements). Bottom: MSE skill on the 4,314 kn
 screened in K562.}
 \label{tab:celltype}
 \small
+\begin{adjustbox}{max width=\columnwidth}
 \input{tables/celltype.tex}
+\end{adjustbox}
 \end{table}
 
 \subsection{A learned gate decides when to trust K562}
 \label{sec:gated}
 \textbf{The gated model improves on the current final model} (Table~\ref{tab:gated},
-Figure~5a of the main report). Cross-validated skill rises from $+1.14\%$, $+1.24\%$ and $+1.50\%$ to
+Figure~4a of the main report). Cross-validated skill rises from $+1.14\%$, $+1.24\%$ and $+1.50\%$ to
 $+1.37\%$, $+1.42\%$ and $+1.74\%$, better in every state and in all five folds (paired Wilcoxon over
 knockdowns, $p\leq5\times10^{-9}$). The literature-free version improves by the same amount
 ($+1.28\%$, $+1.29\%$, $+1.63\%$ against $+1.03\%$, $+1.10\%$, $+1.35\%$). The gain replicates on held-out
@@ -634,7 +648,7 @@ The ablations locate the gain: a constant gate adds little ($+1.18\%$, $+1.29\%$
 depends on the knockdown gives all of it, and neither the gene-side inputs nor the noise weights add
 anything (their coefficients are near zero).
 
-\textbf{The gate learns which K562 effects are reliable} (Figure~5b,c of the main report). The largest
+\textbf{The gate learns which K562 effects are reliable} (Figure~4b,c of the main report). The largest
 coefficients favour K562 when the two experts agree, when the K562 knockdown changes many genes and
 is reproducible, and when the gene is essential; a large feature-expert prediction lowers the gate.
 Without seeing any T cell data of the test knockdown, the median gate is 0.82 to 0.87 for knockdowns
@@ -686,7 +700,9 @@ all test knockdowns in the gated-transfer run, mean over states. Ceiling: knockd
 estimates (the authors fitted these only for knockdowns changing $\geq$30 genes), estimated from donor halves.}
 \label{tab:skillceiling}
 \scriptsize
+\begin{adjustbox}{max width=\columnwidth}
 \input{tables/skill_ceiling.tex}
+\end{adjustbox}
 \end{table}
 
 \begin{table}[!htbp]\scriptsize\setlength{\tabcolsep}{2.5pt}
@@ -700,12 +716,14 @@ not the original fine-tuned models.}
 \label{tab:litmetrics}
 \scriptsize
 \setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\columnwidth}
 \input{tables/literature_metrics.tex}
+\end{adjustbox}
 \end{table}
 
 \subsection{Additional analyses in brief}
 \label{sec:brief}
-Several further analyses did not change the conclusions. We summarize them here; details are in the development log of the code repository.
+Several further analyses did not change the conclusions. We summarize them here; details are in \texttt{docs/development\_log.md} of the code repository.
 
 \textbf{STRING evidence.} Rebuilding STRING from evidence subsets shows that text mining alone matches the full network, whereas the network without text mining and curated databases is near the mean baseline. On the 4,222 knockdowns embedded in every network, the full network gives $+0.88\%$ skill, text mining $+0.77\%$, curated databases $+0.29\%$ and experiments alone $+0.08\%$; ESM~C ($+0.42\%$) is the best model without literature.
 
@@ -728,6 +746,27 @@ Several further analyses did not change the conclusions. We summarize them here;
 skill-weighted training: \texttt{28\_gated\_transfer.py --skillw}). Processed data are from the public S3 bucket linked by the CZI
 Virtual Cells Platform; GEO accession GSE314342.\par}
 
-\bibliographystyle{oup-plain}
-\bibliography{refs}
+{\footnotesize
+\begin{thebibliography}{99}
+\bibitem{love2014deseq2} Love,M.I., Huber,W. and Anders,S. (2014) Moderated estimation of fold change and dispersion
+for RNA-seq data with DESeq2. \emph{Genome Biol.}, \textbf{15}, 550.
+\bibitem{roohani2024gears} Roohani,Y., Huang,K. and Leskovec,J. (2024) Predicting transcriptional outcomes of novel
+multigene perturbations with GEARS. \emph{Nat. Biotechnol.}, \textbf{42}, 927--935.
+\bibitem{cui2024scgpt} Cui,H., Wang,C., Maan,H., Pang,K., Luo,F., Duan,N. and Wang,B. (2024) scGPT: toward building a
+foundation model for single-cell multi-omics using generative AI. \emph{Nat. Methods}, \textbf{21}, 1470--1480.
+\bibitem{ahlmanneltze2025linear} Ahlmann-Eltze,C., Huber,W. and Anders,S. (2025) Deep-learning-based gene perturbation
+effect prediction does not yet outperform simple linear baselines. \emph{Nat. Methods}.
+\bibitem{hoerl1970ridge} Hoerl,A.E. and Kennard,R.W. (1970) Ridge regression: biased estimation for nonorthogonal
+problems. \emph{Technometrics}, \textbf{12}, 55--67.
+\bibitem{esmc2024} ESM Team (2024) ESM Cambrian: revealing the mysteries of proteins with unsupervised learning.
+EvolutionaryScale website.
+\bibitem{szklarczyk2023string} Szklarczyk,D., \emph{et al.} (2023) The STRING database in 2023: protein--protein
+association networks and functional enrichment analyses for any sequenced genome of interest. \emph{Nucleic Acids
+Res.}, \textbf{51}, D638--D646.
+\bibitem{replogle2022genome} Replogle,J.M., \emph{et al.} (2022) Mapping information-rich
+genotype--phenotype landscapes with genome-scale Perturb-seq. \emph{Cell}, \textbf{185}, 2559--2575.
+\bibitem{nadig2025jurkat} Nadig,A., Replogle,J.M., \emph{et al.} (2025) Transcriptome-wide analysis of differential expression in perturbation atlases. \emph{Nat. Genet.}, doi:10.1038/s41588-025-02169-3.
+\bibitem{sill2009fwls} Sill,J., Tak\'acs,G., Mackey,L. and Lin,D. (2009) Feature-weighted linear stacking. \emph{arXiv}, 0911.0460.
+\end{thebibliography}
+}
 \end{document}
